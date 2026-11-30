@@ -24,6 +24,7 @@
 #include <apps/system/settings/notifications_private.h>
 #include <clar.h>
 #include <resource/resource.h>
+#include <shell/prefs.h>
 #include <shell/system_theme.h>
 
 static GContext s_ctx;
@@ -43,6 +44,16 @@ GContext *graphics_context_get_current_context(void) {
 
 // Stubs
 /////////////////////
+
+static DarkMode s_dark_mode;
+
+DarkMode shell_prefs_get_dark_mode(void) {
+  return s_dark_mode;
+}
+
+static void prv_set_dark_mode(bool dark_mode) {
+  s_dark_mode = dark_mode ? DarkModeOn : DarkModeOff;
+}
 
 #include <stubs_buffer.h>
 
@@ -121,7 +132,7 @@ void test_action_menu_window__cleanup(void) {
   gbitmap_destroy(s_dest_bitmap);
   s_dest_bitmap = nullptr;
   s_content_size_override = NumPreferredContentSizes;
-  system_theme_set_dark_mode(false);
+  prv_set_dark_mode(false);
 }
 
 // Helpers
@@ -685,7 +696,7 @@ void test_action_menu_window__frozen_ignores_tap(void) {
 }
 
 void test_action_menu_window__crumbs_follow_theme(void) {
-  system_theme_set_dark_mode(false);
+  prv_set_dark_mode(false);
   ActionMenuLevel *root_level = action_menu_level_create(1);
   action_menu_level_add_action(root_level, "Dismiss", prv_noop_action_callback, nullptr);
   ActionMenuConfig config = {
@@ -699,7 +710,7 @@ void test_action_menu_window__crumbs_follow_theme(void) {
   cl_assert_equal_i(data->crumbs_layer.bg_color.argb, GColorWhite.argb);
   cl_assert_equal_i(data->crumbs_layer.fg_color.argb, GColorBlack.argb);
 
-  system_theme_set_dark_mode(true);
+  prv_set_dark_mode(true);
   data->action_menu.window.layer.update_proc(&data->action_menu.window.layer, &s_ctx);
 
   cl_assert_equal_i(data->crumbs_layer.bg_color.argb, GColorBlack.argb);
@@ -709,7 +720,7 @@ void test_action_menu_window__crumbs_follow_theme(void) {
 }
 
 void test_action_menu_window__custom_crumb_colors_do_not_follow_theme(void) {
-  system_theme_set_dark_mode(false);
+  prv_set_dark_mode(false);
   ActionMenuLevel *root_level = action_menu_level_create(1);
   action_menu_level_add_action(root_level, "Dismiss", prv_noop_action_callback, nullptr);
   ActionMenuConfig config = {
@@ -727,7 +738,7 @@ void test_action_menu_window__custom_crumb_colors_do_not_follow_theme(void) {
   cl_assert_equal_i(data->crumbs_layer.bg_color.argb, GColorChromeYellow.argb);
   cl_assert_equal_i(data->crumbs_layer.fg_color.argb, GColorBlack.argb);
 
-  system_theme_set_dark_mode(true);
+  prv_set_dark_mode(true);
   data->action_menu.window.layer.update_proc(&data->action_menu.window.layer, &s_ctx);
 
   cl_assert_equal_i(data->crumbs_layer.bg_color.argb, GColorChromeYellow.argb);

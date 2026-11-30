@@ -106,6 +106,17 @@ void test_hourly_chime__initialize(void) {
   s_pending = NULL;
   s_plays = s_queued = s_writes = 0;
   hourly_chime_init();
+  HourlyChimeSettings settings = hourly_chime_get_settings();
+  settings.enabled = 1;
+  cl_assert(hourly_chime_set_settings(&settings));
+  s_writes = 0;
+}
+void test_hourly_chime__off_until_enabled(void) {
+  s_has_saved = false;
+  hourly_chime_init();
+  cl_assert_equal_i(hourly_chime_get_settings().enabled, 0);
+  prv_tick(10, 0, 0);
+  cl_assert_equal_i(s_plays, 0);
 }
 void test_hourly_chime__default_boundaries_and_no_polling_or_writes(void) {
   for (int minute = 0; minute < 1440; minute++) {

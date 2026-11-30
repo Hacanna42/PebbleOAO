@@ -26,7 +26,7 @@ static bool prv_valid(const HourlyChimeSettings *settings) {
 
 void hourly_chime_init(void) {
   s_settings = (HourlyChimeSettings){
-      .start_minute = 600, .end_minute = 0, .interval_minutes = 60, .enabled = 1};
+      .start_minute = 600, .end_minute = 0, .interval_minutes = 60, .enabled = 0};
   s_last_minute = -1;
   struct pbl_settings_file file;
   if (pbl_settings_open(&file, "/hourlychime", 128) == 0) {

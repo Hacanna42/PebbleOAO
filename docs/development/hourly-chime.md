@@ -2,7 +2,7 @@
 
 On speaker-equipped watches, open **Settings → Date & Time**:
 
-- **Hourly Chime**: On by default. This controls the sound independently of the
+- **Hourly Chime**: Off by default. This controls the sound independently of the
   existing hourly vibration setting.
 - **Chime Interval**: 1 hour (default) or 30 minutes, aligned to :00 / :30.
 - **Chime Start / Chime End**: local-time window, inclusive start and exclusive

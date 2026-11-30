@@ -276,9 +276,12 @@ def parse_file(
             .splitlines()
         )
         if "#include <...> search starts here:" in out:
-            libgcc_include_path = out[
-                out.index("#include <...> search starts here:") + 1
-            ].strip()
+            # Other directories, such as /usr/local/include, can come first
+            search_list = out[out.index("#include <...> search starts here:") + 1 :]
+            libgcc_include_path = next(
+                (line.strip() for line in search_list if "/lib/gcc/" in line),
+                search_list[0].strip(),
+            )
             args.append(f"-I{libgcc_include_path}")
     except (OSError, subprocess.CalledProcessError) as err:
         print(f"Could not run arm-none-eabi-gcc path detection {err!r}")

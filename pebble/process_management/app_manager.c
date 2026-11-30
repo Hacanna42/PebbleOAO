@@ -348,8 +348,10 @@ static bool prv_app_start(const PebbleProcessMd *app_md, const void *args,
 
   const ResAppNum res_bank_num = process_metadata_get_res_bank_num(app_md);
   if (res_bank_num != SYSTEM_APP) {
-    const ResourceVersion res_version = process_metadata_get_res_version(app_md);
-    if (!resource_init_app(res_bank_num, &res_version)) {
+    // Which resources are the app's is for its metadata to say; the store checks they are intact
+    const ResourceVersion res_version = resource_get_version(res_bank_num, 0);
+    if (!process_metadata_resources_match(app_md, &res_version) ||
+        !resource_init_app(res_bank_num, nullptr)) {
       // The resources are busted! Abort starting this app.
       APP_LOG(APP_LOG_LEVEL_ERROR, "Checksum for resources differs.");
       return false;
@@ -490,8 +492,6 @@ static void prv_app_cleanup(void) {
   mic_capture_service_stop_for_task(PebbleTask_App);
 #endif
 #endif
-
-  app_comm_set_sniff_interval(SNIFF_INTERVAL_NORMAL);
 
   app_manager_set_minimum_run_level(ProcessAppRunLevelNormal);
   app_install_cleanup_registered_app_callbacks();

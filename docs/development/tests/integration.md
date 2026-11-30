@@ -63,7 +63,7 @@ the build first (with `pbl run --resources`, or `--flash-command`):
 
 ```shell
 pbl -b build-obelix itest --device-serial /dev/tty.usbserial-1 \
-    --ppk2 auto --flash-before
+    --ppk2 auto --voltage 3800 --flash-before
 ```
 
 The device type follows the board (`qemu` for emulated boards, `hardware`
@@ -98,7 +98,10 @@ The setup comes from the {doc}`lab file <../../pbl/lab>`, which describes
 the hardware wired to this host and the rest of `pbl` uses too: the watch
 running the build's board (`--watch` picks another), its supply, and a dongle for the phone. Options on the
 command line override it. A session on a watch holds the locks on all of
-those ports while it runs.
+those ports while it runs, its supply's only when no `pbl power` session
+holds it (see [](#current-measurement)). Tests that use neither the supply
+nor a phone, such as the USB tests, hold only the device's serial port and
+debug probe, `--flash-before` included.
 
 ```shell
 pbl -b build-getafix itest --lab ~/pebble-lab.yaml --flash-before
@@ -124,7 +127,6 @@ may be repeated:
 | `serial:TTY[@BAUD]`         | yes    | yes      | yes (in frames) |
 | `ble:WATCH[@CONTROLLER]`    | no     | no       | yes             |
 | `devconn:HOST[:PORT]`       | no     | app only | yes             |
-| `qemu:HOST:PORT`            | no     | no       | yes             |
 
 For example, a watch over Bluetooth through the phone app's developer
 connection, with logs and the prompt over serial:
@@ -193,7 +195,7 @@ setup's phone, and `connect()` pairs and opens the Pebble protocol session
 (`phone.pebble`), confirming the pairing on the watch. `pair()` connects
 too, but leaves the pairing to the test: `number()` is the code the phone
 shows, `answer()` the phone's answer and `result()` whether it paired,
-while `harness.helpers.pairing` reads the watch's prompt (`bt pairing`)
+while `harness.helpers.pairing` reads the watch's prompt (`pebble bt pairing`)
 and answers it. A Bumble phone can also be another phone to the watch,
 `phones(address=...)`, with a bond of its own, and host the PPoGATT
 service itself, `phones(ppogatt="forward")`, instead of using the one the
@@ -296,13 +298,17 @@ pull request, approve the head commit before adding the label: a label
 from anyone other than the author is refused unless they approved the
 commit that would run.
 
+Each run first switches the watch's supply off with `pbl power off`, ending
+any `pbl power` session left on the watch, so that the tests power it
+themselves.
+
 The markers are in `harness/plugin.py`; they are strict, so a new one must
 be added there.
 
 ## Writing a test
 
 Tests are grouped by area in subdirectories of `tests/integration`
-(`system`, `ui`, `notifications`, `voice`, `power`). A test asks for the fixtures it
+(`system`, `ui`, `notifications`, `voice`, `power`, `usb`). A test asks for the fixtures it
 needs:
 
 ```python
@@ -338,7 +344,7 @@ The fixtures:
 
 `harness.helpers.notifications` inserts notifications as the phone app
 would, and `harness.helpers.voice.VoicePhone` answers dictation sessions
-(`voice start` on the shell) as the phone app would, recording the audio
+(`pebble voice start` on the shell) as the phone app would, recording the audio
 frames it receives.
 
 The launched device is shared by the whole session by default; for a fresh
@@ -375,18 +381,26 @@ pixels.
 Power tests use a Nordic Power Profiler Kit II as a source meter: it
 replaces the battery and supplies VBAT, so the harness can also power the
 watch on and off. Connect the PPK2's VOUT and GND to the battery terminals,
-and pass its port and the voltage to supply. A PPK2 shows up as two serial
-ports of which only one answers; `auto` finds it:
+and give it as the device's supply in the lab, or pass its port with
+`--ppk2`. A PPK2 shows up as two serial ports of which only one answers;
+`auto` finds it:
 
 ```shell
 pbl -b build-obelix itest --device-serial /dev/tty.usbserial-1 \
-    --ppk2 auto --ppk2-voltage 3800 power
+    --ppk2 auto --voltage 3800 power
 ```
+
+The supply supplies `--voltage`, else the device's `voltage` in the lab;
+with neither, the session fails rather than pick one. When a `pbl power`
+session (see {doc}`/pbl/power`) already holds the supply, the harness
+drives it through that session rather than waiting for it, provided it
+supplies that voltage; at another voltage the session fails before it
+starts, and the supply is left as it is.
 
 With a PPK2 the harness powers the watch on before the session, and
 `dut.reset()` power-cycles it. `power.measure_idle(name)` measures the watch
 as if it were unplugged: the console stops listening
-(`sys rx_disable`), which lets the firmware sleep as a release build
+(`console rx_disable`), which lets the firmware sleep as a release build
 would, and the harness drops its connections for the duration. The watch
 is left to settle, then measured for 60 s, then the harness reconnects:
 
@@ -456,6 +470,31 @@ tests take about 12 minutes each, so CI does not run them.
 Left for a person: the Back+Up+Select hold that reboots into PRF,
 charging a watch, the MFG menu's tests (checked in the factory), and the
 phone apps themselves.
+
+## USB
+
+The tests in `usb/` check the USB device stack and the board's controller
+through the USB test function (see {doc}`/subsystems/usb`), from the host's
+own USB stack with [pyusb](https://pyusb.github.io/pyusb/) and libusb. They run on a build of the `samples/subsys/usb/test`
+sample, not the firmware, on the lab's board for it, its USB device port
+connected to the host; builds without `CONFIG_USB_TEST` deselect them:
+
+```shell
+pbl -b build-usb configure --board sf32lb57_dpi_hdk samples/subsys/usb/test
+pbl -b build-usb build
+pbl -b build-usb itest --flash-before usb
+```
+
+They cover the descriptors, control transfers of every length around the
+packet size of endpoint 0, short ones and zero-length data stages, requests
+that stall and the next one after them, bulk loopback around packet
+boundaries and zero-length packets, the source's and the sink's patterns
+and throughput (recorded as `source_kbps` and `sink_kbps`), the interrupt
+endpoint, halting and clearing bulk endpoints without losing data, setting
+the configuration to 0 and back, and bus resets. The `usb_target` fixture
+finds the device on the bus by the build's vendor and product IDs, and
+`usb_function` gives each test the function configured, its counters
+cleared (`harness.helpers.usb`).
 
 ## Extending the harness
 

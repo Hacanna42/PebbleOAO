@@ -69,7 +69,6 @@ static void prv_send_ping_kernel_bg_cb(void *unused) {
 
 // ------------------------------------------------------------------------------------------------------------
 // If a ping is due to be sent, send it.
-// bt_lock() is held by the caller
 void ping_send_if_due(void) {
   if (s_is_ping_kernel_bg_callback_scheduled) {
     return;
@@ -147,7 +146,7 @@ void ping_protocol_msg_callback(struct pbl_pp_session *session, const uint8_t *d
 }
 
 #ifndef CONFIG_RECOVERY_FW
-PBL_PP_ENDPOINT_DEFINE(PBL_PP_ENDPOINT_PING, PBL_PP_ACCESS_ANY, ping_protocol_msg_callback);
+PBL_PP_ENDPOINT_DEFINE(PBL_PP_ENDPOINT_PING, ping_protocol_msg_callback);
 #endif
 
 #ifdef CONFIG_SHELL
@@ -159,5 +158,5 @@ static int prv_cmd_ping(const struct pbl_shell *sh, size_t argc, char **argv) {
   return 0;
 }
 
-PBL_SHELL_CMD_REGISTER(ping, nullptr, "Send a ping to the phone", prv_cmd_ping);
+PBL_SHELL_SUBCMD_ADD(sub_pebble, ping, nullptr, "Send a ping to the phone", prv_cmd_ping, 0, 0);
 #endif

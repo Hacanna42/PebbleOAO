@@ -5,3 +5,9 @@ console_uart: usart1
 flash: sip_flash
 gpu: epic
 extram: psram
+bt_controller: lcpu
+udc: usbc
+charger: pmuc
+can_bus: can1
+mic: mic
+speaker: speaker

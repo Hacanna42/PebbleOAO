@@ -17,7 +17,6 @@
 #include <pbl/kernel/time.h>
 #include <pbl/kernel/work.h>
 #include <pbl/mcu/fpu.h>
-#include <pbl/pp/transports/qemu.h>
 #include <pbl/services/battery/battery_charger.h>
 #include <pbl/services/battery/battery_monitor.h>
 #include <pbl/services/battery/battery_state.h>
@@ -37,7 +36,7 @@
 #include <applib/app_launch_reason.h>
 #include <applib/graphics/graphics.h>
 #include <applib/ui/ui.h>
-#include <comm/ble/kernel_le_client/kernel_le_client.h>
+#include <debug/qemu/serial.h>
 #include <kernel/input_buttons.h>
 #include <kernel/kernel_applib_state.h>
 #include <kernel/low_power.h>
@@ -536,11 +535,6 @@ static PBL_NOINLINE void prv_extended_event_handler(PebbleEvent *e) {
 #endif
       return;
     }
-    case PEBBLE_BLE_CONNECTION_EVENT:
-    case PEBBLE_BLE_GATT_CLIENT_EVENT:
-      kernel_le_client_handle_event(e);
-      return;
-
     case PEBBLE_COMM_SESSION_EVENT: {
       PebbleCommSessionEvent *comm_session_event = &e->bluetooth.comm_session_event;
       debounced_connection_service_handle_event(comm_session_event);
@@ -652,10 +646,10 @@ static PBL_NOINLINE void prv_launcher_main_loop_init(void) {
   }
 #endif
 
-#ifdef CONFIG_PP_TRANSPORT_QEMU
-  pbl_pp_qemu_notify_ready();
+#ifdef CONFIG_QEMU_SERIAL
+  qemu_serial_notify_ready();
 #endif
-#ifdef CONFIG_CONSOLE
+#ifdef CONFIG_CONSOLE_INPUT
   pbl_console_enable_prompt();
 #endif
 }

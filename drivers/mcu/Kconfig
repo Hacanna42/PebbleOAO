@@ -8,31 +8,11 @@ menuconfig MCU
 
 if MCU
 
-config MCU_NRF5
-    bool "Nordic nRF5"
-    default y if SOC_NRF52
-    help
-      Support for Nordic nRF5 MCU information.
-
-config MCU_SF32LB
-    bool "SiFli SF32LB"
-    default y if SOC_SF32LB52
-    depends on SOC_SF32LB52
-    select NVMEM
-    help
-      Support for SiFli SF32LB MCU information.
-
-config MCU_QEMU
-    bool "QEMU"
-    default y if SOC_QEMU_PEBBLE
-    help
-      QEMU MCU information. QEMU emulates no unique ID, so it reports a
-      fixed serial.
-
-config MCU_POSIX
-    bool "POSIX"
-    default y if SOC_POSIX
-    help
-      MCU information for a native build.
+rsource "Kconfig.nrf5"
+rsource "Kconfig.nrf54l"
+rsource "Kconfig.sf32lb"
+rsource "Kconfig.stm32"
+rsource "Kconfig.qemu"
+rsource "Kconfig.posix"
 
 endif # MCU

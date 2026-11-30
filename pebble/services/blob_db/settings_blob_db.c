@@ -8,10 +8,10 @@
 #include <pbl/kernel/work.h>
 #include <pbl/logging/logging.h>
 #include <pbl/pp/session.h>
+#include <pbl/services/app_session.h>
 #include <pbl/services/blob_db/api.h>
 #include <pbl/services/blob_db/settings_blob_db.h>
 #include <pbl/services/blob_db/sync.h>
-#include <pbl/services/bluetooth/bt_settings.h>
 #include <pbl/services/notifications/alerts_preferences_private.h>
 #include <pbl/settings/settings.h>
 #include <pbl/util/list.h>
@@ -68,11 +68,16 @@ static const char *s_syncable_settings[] = {
   "lightIntensity",
   "lightMotion",
   "lightTouch",
+  "touchEnabled",
+  "touchNavMenuEnabled",
   "lightAmbientThreshold",
 #ifdef CONFIG_DYNAMIC_BACKLIGHT
   "lightDynamicMode",
 #endif
   "lightPreset",
+#ifdef CONFIG_APP_SCALING
+  "legacyAppRenderMode",
+#endif
 #ifdef CONFIG_BACKLIGHT_HAS_COLOR
   "lightColor",
   "lightColorDayNightEnabled",
@@ -99,6 +104,9 @@ static const char *s_syncable_settings[] = {
   // UI theming
   "settingsMenuHighlightColor",
   "appsMenuHighlightColor",
+  "themeHighlightColor",
+  "darkMode",
+  "darkModeSchedule",
 
   // Timeline preferences
   "timelineQuickViewEnabled",
@@ -112,6 +120,7 @@ static const char *s_syncable_settings[] = {
   "activityPreferences",
   "activityHealthAppOpened",
   "activityWorkoutAppOpened",
+  "activityInsightsStyle",
   "alarmsAppOpened",
   "hrmPreferences",
   "heartRatePreferences",
@@ -144,6 +153,8 @@ static const char *s_syncable_notif_prefs[] = {
   "vibeScoreNotifications",
   "vibeScoreIncomingCalls",
   "vibeScoreAlarms",
+  "vibeScoreHourly",
+  "vibeScoreOnDisconnect",
   "dndManuallyEnabled",
   "dndSmartEnabled",
   "dndSleepEnabled",
@@ -159,10 +170,15 @@ static const char *s_syncable_notif_prefs[] = {
   "notifBacklight",
   "notifRespectPhoneSilence",
   "notifDismissalSync",
+  "notifGroupingRange",
+  "notifStatusBarStyle",
+  "speakerMuted",
+  "speakerVolume",
   "dndMotionBacklight",
   "dndTouchBacklight",
   "dndNotificationBacklight",
   "dndAutoDismiss",
+  "dndMuteSpeaker",
 };
 
 static const size_t s_num_syncable_notif_prefs = PBL_ARRAY_SIZE(s_syncable_notif_prefs);
@@ -178,7 +194,7 @@ struct prv_syncable_keys {
 //! Returns true if the phone advertises settings_sync_support capability
 bool settings_blob_db_phone_supports_sync(void) {
   struct pbl_pp_capabilities capabilities;
-  bt_settings_get_capabilities(&capabilities);
+  app_session_get_system_capabilities(&capabilities);
   return capabilities.settings_sync_support;
 }
 

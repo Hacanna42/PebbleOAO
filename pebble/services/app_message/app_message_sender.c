@@ -17,6 +17,10 @@
 
 PBL_LOG_MODULE_DEFINE(service_app_message, CONFIG_SERVICE_APP_MESSAGE_LOG_LEVEL);
 
+#define FAST_LINK_TIMEOUT_S 10
+
+static struct pbl_bt_responsiveness_req s_response_time_req;
+
 // -------------------------------------------------------------------------------------------------
 // Misc helpers:
 
@@ -35,9 +39,8 @@ static void prv_request_fast_connection_if_large(AppMessageSendJob *app_message_
       prv_outbox_message_from_app_message_send_job(app_message_send_job);
   const size_t payload_size = outbox_message->length - offsetof(AppMessageAppOutboxData, payload);
   if (payload_size > APP_MESSAGE_FAST_CONNECTION_MIN_SIZE) {
-    pbl_pp_session_set_responsiveness(app_message_send_job->session, PBL_BT_CONSUMER_PP_APP_MESSAGE,
-                                      PBL_BT_RESPONSE_TIME_MIN,
-                                      PBL_BT_MIN_LATENCY_MODE_TIMEOUT_APP_MESSAGE_SECS, nullptr);
+    pbl_pp_session_set_responsiveness(app_message_send_job->session, &s_response_time_req,
+                                      PBL_BT_RESPONSE_TIME_MIN, FAST_LINK_TIMEOUT_S);
   }
 }
 

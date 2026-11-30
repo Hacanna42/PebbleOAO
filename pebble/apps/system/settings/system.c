@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <pbl/bluetooth/addr.h>
 #include <pbl/drivers/als.h>
 #include <pbl/i18n/i18n.h>
 #include <pbl/kernel/assert.h>
@@ -302,7 +303,7 @@ static void prv_information_window_push(SettingsSystemData *data) {
 
   snprintf(info->boot_version_string, sizeof(info->boot_version_string), "0x%08" PRIx32,
            boot_version_read());
-  bt_local_id_copy_address_mac_string(info->bt_mac_addr);
+  bt_local_id_copy_address_string(info->bt_mac_addr);
 
   // Ensure OTP strings are null-terminated
   mfg_info_get_serialnumber(info->serial_string, MFG_SERIAL_NUMBER_SIZE + 1);
@@ -1289,7 +1290,20 @@ static void prv_push_kcc_window(SystemCertificationData *data) {
 // Callbacks for the main settings filter list menu.
 ////////////////////////////////////////////////////
 
+// Select pressed in the shutdown dialog, so its release confirms.
+static bool s_shutdown_pressed;
+
+static void prv_shutdown_press_cb(ClickRecognizerRef recognizer, void *context) {
+  s_shutdown_pressed = true;
+}
+
+// On release, as a key that wakes the system would wake it again if still held at power-off.
+// A release whose press came before the dialog is not a confirmation.
 static void prv_shutdown_confirm_cb(ClickRecognizerRef recognizer, void *context) {
+  if (!s_shutdown_pressed) {
+    return;
+  }
+
   actionable_dialog_pop((ActionableDialog *)context);
   pbl_power_off();
 }
@@ -1299,11 +1313,14 @@ static void prv_shutdown_back_cb(ClickRecognizerRef recognizer, void *context) {
 }
 
 static void prv_shutdown_click_provider(void *context) {
-  window_single_click_subscribe(BUTTON_ID_SELECT, prv_shutdown_confirm_cb);
+  window_raw_click_subscribe(BUTTON_ID_SELECT, prv_shutdown_press_cb, prv_shutdown_confirm_cb,
+                             nullptr);
   window_single_click_subscribe(BUTTON_ID_BACK, prv_shutdown_back_cb);
 }
 
 static void prv_shutdown_cb(void *data) {
+  s_shutdown_pressed = false;
+
   ActionableDialog *a_dialog = actionable_dialog_create("Shutdown");
   Dialog *dialog = actionable_dialog_get_dialog(a_dialog);
 

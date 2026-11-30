@@ -211,7 +211,7 @@ void test_music_endpoint__initialize(void) {
   music_init();
   music_album_art_retain();
 
-  s_transport = fake_transport_create(PBL_PP_DESTINATION_SYSTEM, nullptr, nullptr);
+  s_transport = fake_transport_create(PBL_PP_DESTINATION_SYSTEM, nullptr);
   fake_transport_set_connected(s_transport, true /* connected */);
 
   // Simulate connecting Pebble mobile app:
@@ -533,17 +533,6 @@ void test_music_endpoint__skip_seeks_within_track(void) {
   // Back to a player that changes track.
   prv_receive_pp_data(no_flags, sizeof(no_flags));
   cl_assert_equal_b(music_skip_seeks_within_track(), false);
-}
-
-void test_music_endpoint__reduced_latency(void) {
-  // Android app connects:
-  prv_receive_app_info_event(true /* is_android */);
-
-  cl_assert_equal_b(fake_comm_session_is_latency_reduced(), false);
-  music_request_reduced_latency(true);
-  cl_assert_equal_b(fake_comm_session_is_latency_reduced(), true);
-  music_request_reduced_latency(false);
-  cl_assert_equal_b(fake_comm_session_is_latency_reduced(), false);
 }
 
 void test_music_endpoint__low_latency_for_period(void) {

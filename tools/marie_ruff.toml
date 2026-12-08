@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+# Strict AI-oriented linting rules for Marie fork Python tools.
+# Kept separate from upstream .ruff.toml to avoid merge conflicts.
+
+target-version = "py312"
+line-length = 100
+
+[lint]
+select = [
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # pyflakes
+    "I",      # isort
+    "B",      # flake8-bugbear
+    "UP",     # pyupgrade
+    "C901",   # mccabe complexity ceiling
+    "SIM",    # flake8-simplify (cut redundant branches)
+    "RET",    # flake8-return
+    "PLR",    # pylint refactor (branch/statement/arg limits)
+    "ANN",    # flake8-annotations (strict typing)
+]
+ignore = ["PLR2004"]  # Unicode codepoints and binary header constants
+
+[lint.mccabe]
+max-complexity = 10
+
+[lint.pylint]
+max-branches = 10
+max-statements = 40
+max-args = 6

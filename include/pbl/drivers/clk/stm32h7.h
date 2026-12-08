@@ -5,7 +5,8 @@
 
 #include <stdint.h>
 
-#include <pbl/drivers/clk.h>
+#include <pbl/drivers/clk/driver.h>
+#include <pbl/drivers/clk/stm32h7_api.h>
 
 /**
  * @defgroup drivers_clk_stm32h7 STM32H7
@@ -96,6 +97,12 @@ extern const struct pbl_clk_controller pbl_clk_stm32h7;
 #define STM32H7_CLK_DMA1_CK 65
 /** DMA2 clock. */
 #define STM32H7_CLK_DMA2_CK 64
+/** Ethernet MAC receive clock. */
+#define STM32H7_CLK_ETH1RX_CK 60
+/** Ethernet MAC transmit clock. */
+#define STM32H7_CLK_ETH1TX_CK 61
+/** Ethernet MAC bus clock, which also clocks MDIO. */
+#define STM32H7_CLK_ETH1MAC_CK 62
 /** ADC3 bus clock, which also clocks its conversions in synchronous mode. */
 #define STM32H7_CLK_ADC3_CK 128
 /** Hardware semaphore clock. */
@@ -180,18 +187,6 @@ struct pbl_clk_stm32h7 {
   /** Assigned clocks, ending with an empty entry. */
   const struct pbl_clk_assigned *assigned;
 };
-
-/**
- * @brief Read the reset flags of the core running the code.
- *
- * The RCC keeps the causes of the resets since the flags were last cleared.
- *
- * @param ctrl The RCC.
- * @param clear Clear the flags after reading them.
- * @return The RSR register, which shows each core its own, @c RCC_RSR_ bits of
- * hardware/stm32h7_rcc.h.
- */
-uint32_t pbl_clk_stm32h7_reset_flags(const struct pbl_clk_controller *ctrl, bool clear);
 
 /** @cond INTERNAL_HIDDEN */
 extern const struct pbl_clk_controller_ops pbl_clk_stm32h7_ops;

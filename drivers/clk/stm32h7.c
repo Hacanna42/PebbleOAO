@@ -36,6 +36,8 @@ static_assert(STM32H7_CLK_RC48_CK == RC48_CK && STM32H7_CLK_RNG_CK == RNG_CK);
 static_assert(STM32H7_CLK_CRC_CK == CRC_CK);
 static_assert(STM32H7_CLK_QUADSPI_CK == QUADSPI_CK);
 static_assert(STM32H7_CLK_DMA1_CK == DMA1_CK && STM32H7_CLK_DMA2_CK == DMA2_CK);
+static_assert(STM32H7_CLK_ETH1MAC_CK == ETH1MAC_CK && STM32H7_CLK_ETH1TX_CK == ETH1TX_CK &&
+              STM32H7_CLK_ETH1RX_CK == ETH1RX_CK);
 static_assert(STM32H7_CLK_ADC3_CK == ADC3_CK);
 static_assert(STM32H7_CLK_RTC_CK == RTC_CK && STM32H7_CLK_RTCAPB_CK == RTCAPB_CK);
 static_assert(STM32H7_CLK_USB1OTG_CK == USB1OTG_CK && STM32H7_CLK_USB1ULPI_CK == USB1ULPI_CK);
@@ -51,8 +53,6 @@ static_assert(PBL_CLK_STM32H7_NUM_CLKS == LPUART1_CK + 1);
 // The system clock goes to PLL1 P once PLL1 starts
 static bool s_sys_on_pll1;
 
-#define MHZ(n) ((uint64_t)(n) * 1000000ULL * PBL_MILLIHZ_PER_HZ)
-
 // The core supply settles within a few hundred microseconds
 #define ACTVOSRDY_TIMEOUT_US 10000U
 // The HSE crystal starts within a few milliseconds, the PLL within a few hundred microseconds
@@ -63,15 +63,15 @@ static bool s_sys_on_pll1;
 #define LSERDY_TIMEOUT_US 2000000U
 
 // Maximums at VOS1
-#define CPU_MAX_MHZ  MHZ(400)
-#define HCLK_MAX_MHZ MHZ(240)
-#define PCLK_MAX_MHZ MHZ(120)
+#define CPU_MAX_MHZ  PBL_MHZ_TO_MILLIHZ(400)
+#define HCLK_MAX_MHZ PBL_MHZ_TO_MILLIHZ(240)
+#define PCLK_MAX_MHZ PBL_MHZ_TO_MILLIHZ(120)
 
 // PLL reference and wide-range VCO limits
-#define PLL_REF_MIN_MHZ MHZ(2)
-#define PLL_REF_MAX_MHZ MHZ(16)
-#define PLL_VCO_MIN_MHZ MHZ(192)
-#define PLL_VCO_MAX_MHZ MHZ(836)
+#define PLL_REF_MIN_MHZ PBL_MHZ_TO_MILLIHZ(2)
+#define PLL_REF_MAX_MHZ PBL_MHZ_TO_MILLIHZ(16)
+#define PLL_VCO_MIN_MHZ PBL_MHZ_TO_MILLIHZ(192)
+#define PLL_VCO_MAX_MHZ PBL_MHZ_TO_MILLIHZ(836)
 #define PLL_DIVM_MAX    63U
 #define PLL_DIVN_MIN    4U
 #define PLL_DIVN_MAX    512U
@@ -113,6 +113,9 @@ static const struct gate s_gates[PBL_CLK_STM32H7_NUM_CLKS] = {
   [STM32H7_CLK_CRC_CK] = GATE(AHB4ENR, 19, HCLK),
   [STM32H7_CLK_DMA1_CK] = GATE(AHB1ENR, 0, HCLK),
   [STM32H7_CLK_DMA2_CK] = GATE(AHB1ENR, 1, HCLK),
+  [STM32H7_CLK_ETH1MAC_CK] = GATE(AHB1ENR, 15, HCLK),
+  [STM32H7_CLK_ETH1TX_CK] = GATE(AHB1ENR, 16, HCLK),
+  [STM32H7_CLK_ETH1RX_CK] = GATE(AHB1ENR, 17, HCLK),
   [STM32H7_CLK_ADC3_CK] = GATE(AHB4ENR, 24, HCLK),
   [STM32H7_CLK_USB1OTG_CK] = GATE(AHB1ENR, 25, HCLK),
   [STM32H7_CLK_USB1ULPI_CK] = GATE(AHB1ENR, 26, HCLK),
@@ -931,9 +934,9 @@ static int prv_pll_set_rate(const struct pbl_clk_stm32h7 *rcc, uint32_t id, uint
         continue;
       }
 
-      if (ref_mhz < MHZ(4)) {
+      if (ref_mhz < PBL_MHZ_TO_MILLIHZ(4)) {
         rge = RCC_PLLCFGR_RGE_2_4MHZ;
-      } else if (ref_mhz < MHZ(8)) {
+      } else if (ref_mhz < PBL_MHZ_TO_MILLIHZ(8)) {
         rge = RCC_PLLCFGR_RGE_4_8MHZ;
       } else {
         rge = RCC_PLLCFGR_RGE_8_16MHZ;

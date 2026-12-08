@@ -460,6 +460,53 @@ def test_one_node_several_class_objects(tmp_path):
     assert "extern const struct intc dt_gpio3_intc;" in gen.header()
 
 
+def test_reference_as_what_its_provider_gives(tmp_path):
+    port = {**GPIO_PORT, "provides": {"psel": "PSEL({prop:acme,port}, {0})"}}
+    data = {
+        **SPECS["acme,bus"],
+        "args": [
+            {"gpio": "scl"},
+            {"gpio": "scl", "as": "psel"},
+            {"gpio": "sda", "as": "psel", "default": "NC"},
+        ],
+    }
+    dts = DTS.replace(
+        "    bus: bus@2000 {",
+        GPIO_NODE.replace(
+            "#gpio-cells = <2>;", "#gpio-cells = <2>;\n        acme,port = <2>;"
+        )
+        + "    bus: bus@2000 {",
+    ).replace("clock-frequency = <400>;", "scl-gpios = <&gpio3 25 16>;")
+    gen = generate(
+        tmp_path,
+        specs={
+            "acme,gpio": spec("acme,gpio", port),
+            "acme,bus": spec("acme,bus", data),
+        },
+        dts=dts,
+    )
+    assert "BUS_DT_DEFINE(dt_bus, PIN(&dt_gpio3, 25, 16), PSEL(2, 25), NC);" in body(
+        gen
+    )
+
+
+def test_provider_property_must_exist(tmp_path):
+    port = {**GPIO_PORT, "provides": {"psel": "PSEL({prop:acme,port}, {0})"}}
+    data = {**SPECS["acme,bus"], "args": [{"gpio": "scl", "as": "psel"}]}
+    dts = DTS.replace("    bus: bus@2000 {", GPIO_NODE + "    bus: bus@2000 {").replace(
+        "clock-frequency = <400>;", "scl-gpios = <&gpio3 25 16>;"
+    )
+    with pytest.raises(DtError, match="has no 'acme,port'"):
+        generate(
+            tmp_path,
+            specs={
+                "acme,gpio": spec("acme,gpio", port),
+                "acme,bus": spec("acme,bus", data),
+            },
+            dts=dts,
+        )
+
+
 @pytest.mark.parametrize(
     "symbol",
     [{"gpio": "{sym}"}, {"gpio": "{sym}", "intc": "fixed"}],
@@ -807,6 +854,74 @@ def test_interrupts_extended_and_names(tmp_path):
     data = {**SPECS["acme,bus"], "args": [{"clock": "nope"}]}
     with pytest.raises(DtError, match="no 'nope' in 'clock-names'"):
         generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+
+
+def test_irqs_list_every_interrupt(tmp_path):
+    dts = DTS.replace(
+        "        interrupt-parent = <&ctrl>;\n        interrupts = <7>;",
+        "        interrupts-extended = <&ctrl 5>, <0>, <&ctrl 7>, <&ctrl 5>;",
+    )
+    args = [
+        {"irqs": True, "item": "PARENT({sym}, {irq}, {mask})"},
+        {"irqs": True, "default": "NONE"},
+    ]
+    data = {**SPECS["acme,bus"], "args": args}
+    gen = generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+    assert (
+        "BUS_DT_DEFINE(dt_bus, PARENT(dt_bus, IRQ(&acme_intc, 5), 0x9) "
+        "PARENT(dt_bus, IRQ(&acme_intc, 7), 0x4), IRQ(&acme_intc, 5), NONE, "
+        "IRQ(&acme_intc, 7), IRQ(&acme_intc, 5));"
+    ) in body(gen)
+    data = {**SPECS["acme,bus"], "args": [{"irqs": True}]}
+    with pytest.raises(DtError, match="needs 'default'"):
+        generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+
+
+def test_irqs_used_leave_the_others_empty(tmp_path):
+    # Lines 2 and 3 are used, through a port passing its lines on and directly; the line of a
+    # disabled node is not
+    dts = DTS.replace(
+        "        interrupt-parent = <&ctrl>;\n        interrupts = <7>;",
+        "        interrupts-extended = <&ctrl 5>, <0>, <&ctrl 7>, <&ctrl 5>, <&ctrl 9>;\n"
+        "        interrupt-controller;\n        #interrupt-cells = <1>;",
+    ).replace(
+        "    bus: bus@2000 {",
+        "    port: port {\n        interrupt-parent = <&bus>;\n        interrupt-controller;\n"
+        "        #interrupt-cells = <2>;\n        gpio-controller;\n        #gpio-cells = <2>;\n"
+        "    };\n"
+        "    key {\n        gpios = <&port 2 0>;\n    };\n"
+        '    led {\n        gpios = <&port 4 0>;\n        status = "disabled";\n    };\n'
+        "    timer {\n        interrupt-parent = <&bus>;\n        interrupts = <3>;\n    };\n"
+        "    bus: bus@2000 {",
+    )
+    args = [
+        {"irqs": True, "item": "PARENT({sym}, {irq}, {mask})", "used": True},
+        {"irqs": True, "default": "NONE", "used": True},
+    ]
+    data = {**SPECS["acme,bus"], "args": args}
+    gen = generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+    assert (
+        "BUS_DT_DEFINE(dt_bus, PARENT(dt_bus, IRQ(&acme_intc, 7), 0x4) "
+        "PARENT(dt_bus, IRQ(&acme_intc, 5), 0x8), NONE, NONE, IRQ(&acme_intc, 7), "
+        "IRQ(&acme_intc, 5), NONE);"
+    ) in body(gen)
+
+
+def test_irqs_slots_and_compact(tmp_path):
+    # Each line with an interrupt gets the next slot, and the compact list has them alone
+    dts = DTS.replace(
+        "        interrupt-parent = <&ctrl>;\n        interrupts = <7>;",
+        "        interrupts-extended = <&ctrl 5>, <0>, <&ctrl 7>;",
+    )
+    args = [
+        {"irqs": True, "slots": True, "default": "NO_SLOT", "wrap": "SLOTS"},
+        {"irqs": True, "compact": True},
+    ]
+    data = {**SPECS["acme,bus"], "args": args}
+    gen = generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+    assert (
+        "BUS_DT_DEFINE(dt_bus, SLOTS(0, NO_SLOT, 1), IRQ(&acme_intc, 5), IRQ(&acme_intc, 7));"
+    ) in body(gen)
 
 
 @pytest.mark.parametrize("spi_status, fails", [("disabled", False), ("okay", True)])
@@ -1795,6 +1910,20 @@ def test_references_of_a_redirected_node_alone(tmp_path):
     assert "SENSOR_DT_DEFINE(dt_sensor, PIN(&dt_gpio, 9, 0));" in body(gen)
 
 
+def test_registers_of_a_disabled_child(tmp_path):
+    # Its registers are there all the same; what else it has is not
+    sensor = (
+        "#address-cells = <1>; #size-cells = <0>;\n"
+        'port@40 { reg = <0x40>; clocks = <&ctrl 5>; status = "disabled"; };'
+    )
+    args = [
+        {"reg": 0, "child": "port"},
+        {"clock": 0, "child": "port", "optional": True},
+    ]
+    gen = sensor_generate(tmp_path, args, sensor)
+    assert "SENSOR_DT_DEFINE(dt_sensor, 0x40);" in body(gen)
+
+
 MEMORY_DTS = DTS.replace(
     "    ctrl: ctrl@1000 {",
     """    reserved-memory {
@@ -2395,17 +2524,19 @@ def test_nodes_with_the_same_symbol_fail(tmp_path):
 
 
 def depends(gen):
-    return [line for line in body(gen).splitlines() if "PBL_DEVICE_DEPENDS" in line]
+    return [
+        line for line in gen.deps_source().splitlines() if "PBL_DEVICE_DEPS" in line
+    ]
 
 
 def test_devices_a_node_refers_to_come_first(tmp_path):
     gen = generate(tmp_path)
     # The sensor only refers to its bus, which is its parent
     assert depends(gen) == [
-        "PBL_DEVICE_DEPENDS(dt_bus, &dt_bus.dev, &acme_intc.dev, &acme_clk.dev);"
+        "PBL_DEVICE_DEPS_DEFINE(dt_bus, &acme_intc.dev, &acme_clk.dev);"
     ]
     assert instances(gen, "acme_bus").endswith(
-        "&dt_bus_default);\nPBL_DEVICE_DEPENDS(dt_bus, &dt_bus.dev, &acme_intc.dev, &acme_clk.dev);\n"
+        "&dt_bus_default);\nPBL_DEVICE_DEPENDS_LIST(dt_bus, &dt_bus.dev);\n"
     )
 
 
@@ -2415,10 +2546,8 @@ def test_a_needed_device_is_listed_once(tmp_path):
         "reset-gpios = <&gpio 1 0>; enable-gpios = <&gpio 2 0>; clocks = <&ctrl 1>;"
     )
     gen = sensor_generate(tmp_path, args, sensor)
-    assert (
-        "PBL_DEVICE_DEPENDS(dt_sensor, &dt_sensor.dev, &dt_gpio.dev, &acme_clk.dev);"
-        in instances(gen, "acme_sensor")
-    )
+    deps = depends(gen)
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_sensor, &dt_gpio.dev, &acme_clk.dev);" in deps
     assert set(re.findall(r"#include <(.+)>", instances(gen, "acme_sensor"))) == {
         "bus.h",
         "clk.h",
@@ -2438,7 +2567,7 @@ def test_redirected_and_listed_references_are_needed(tmp_path):
     )
     gen = sensor_generate(tmp_path, args, sensor, dts=dts, extra=extra)
     assert (
-        "PBL_DEVICE_DEPENDS(dt_sensor, &dt_sensor.dev, &dt_gpio.dev, &dt_pinctrl.dev);"
+        "PBL_DEVICE_DEPS_DEFINE(dt_sensor, &dt_gpio.dev, &dt_pinctrl.dev);"
         in depends(gen)
     )
 
@@ -2452,17 +2581,15 @@ def test_every_class_object_of_an_instance_gets_what_it_needs(tmp_path):
     }
     gen = generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)})
     assert depends(gen) == [
-        "PBL_DEVICE_DEPENDS(dt_bus, &dt_bus.dev, &acme_clk.dev);",
-        "PBL_DEVICE_DEPENDS(dt_bus_sensor, &dt_bus_sensor.dev, &acme_clk.dev);",
+        "PBL_DEVICE_DEPS_DEFINE(dt_bus, &acme_clk.dev);",
+        "PBL_DEVICE_DEPS_DEFINE(dt_bus_sensor, &acme_clk.dev);",
     ]
 
 
 def test_instances_with_their_own_symbol_get_what_they_need(tmp_path):
     data = {**SPECS["acme,bus"], "symbol": "acme_bus0", "args": [{"clock": 0}]}
     gen = generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)})
-    assert depends(gen) == [
-        "PBL_DEVICE_DEPENDS(acme_bus0, &acme_bus0.dev, &acme_clk.dev);"
-    ]
+    assert depends(gen) == ["PBL_DEVICE_DEPS_DEFINE(acme_bus0, &acme_clk.dev);"]
 
 
 def test_classes_say_where_their_device_is(tmp_path):
@@ -2480,7 +2607,21 @@ def test_classes_say_where_their_device_is(tmp_path):
     }
     bus = "reset-gpios = <&gpio 1 0>;"
     gen = generate(tmp_path, config=(*ALL, "GPIO"), bus=bus, specs=specs, dts=GPIO_DTS)
-    assert depends(gen) == ["PBL_DEVICE_DEPENDS(dt_bus, &dt_bus, &dt_gpio.port.dev);"]
+    assert depends(gen) == ["PBL_DEVICE_DEPS_DEFINE(dt_bus, &dt_gpio.port.dev);"]
+    assert "PBL_DEVICE_DEPENDS_LIST(dt_bus, &dt_bus);" in instances(gen, "acme_bus")
+
+
+def test_only_dependency_lists_include_driver_headers(tmp_path):
+    classes = {**CLASSES, "clk": {**CLASSES["clk"], "driver-include": "clk/driver.h"}}
+    specs = {"acme,ctrl": dtmap.Spec("ctrl", SPECS["acme,ctrl"], classes)}
+    gen = generate(tmp_path, specs=specs)
+    assert set(re.findall(r"#include <(.+)>", gen.deps_source())) == {
+        "clk/driver.h",
+        "intc.h",
+        "devicetree/devices.h",
+        "pbl/device.h",
+    }
+    assert "clk/driver.h" not in instances(gen, "acme_bus")
 
 
 def test_functions_and_children_of_a_device_do_not_need_it(tmp_path):
@@ -2509,7 +2650,7 @@ def test_functions_and_children_of_a_device_do_not_need_it(tmp_path):
     gen = generate(tmp_path, config=config, specs=specs, dts=dts)
     assert "PMIC_DEFINE(dt_pmic, &dt_bus, 0x6b, &dt_ldo1);" in body(gen)
     assert [line for line in depends(gen) if "dt_bus," not in line] == [
-        "PBL_DEVICE_DEPENDS(dt_sensor, &dt_sensor.dev, &dt_buck1.dev, &dt_pmic_gpio.dev);"
+        "PBL_DEVICE_DEPS_DEFINE(dt_sensor, &dt_buck1.dev, &dt_pmic_gpio.dev);"
     ]
 
 
@@ -2609,10 +2750,7 @@ def test_unlabelled_providers_are_needed(tmp_path):
         config=(*ALL, "LDO"),
     )
     assert "SENSOR_DT_DEFINE(dt_sensor, LDO_ID);" in body(gen)
-    assert (
-        "PBL_DEVICE_DEPENDS(dt_sensor, &dt_sensor.dev, &dt_node_ldo_800.dev);"
-        in depends(gen)
-    )
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_sensor, &dt_node_ldo_800.dev);" in depends(gen)
     assert "extern const struct regulator dt_node_ldo_800;" in gen.header()
 
 
@@ -2643,13 +2781,14 @@ def test_board_trees_generate_with_every_driver(tmp_path, dts):
     )
     tree = fdt.load(dtb)
     config = {s.config for group in specs.values() for s in group}
-    gen = dtmap.Generator(tree, specs, config)
-    gen.run()
-    assert "_DEFINE(" in "".join(gen.instances().values())
-    assert "extern const" in gen.header()
     board = Path(dts).parent.name
     qualifier = Path(dts).stem[len(board) + 1 :] or None
     roles = dtmap.merge_roles(dtmap.role_files(REPO, board, None, variant=qualifier))
+    role_classes = dtmap.load_roles(dtmap.load_classes(REPO))
+    gen = dtmap.Generator(tree, specs, config, role_classes, roles)
+    gen.run()
+    assert "_DEFINE(" in "".join(gen.instances().values())
+    assert "extern const" in gen.header()
     if "flash" in roles:
         dtmap.partitions_header(tree, roles["flash"])
 
@@ -2720,6 +2859,25 @@ def test_named_clock_a_node_may_lack(tmp_path):
         generate(tmp_path, bus=bus, specs={"acme,bus": spec("acme,bus", data)})
 
 
+def test_optional_clock_of_a_reserved_provider(tmp_path):
+    dts = DTS.replace(
+        "interrupt-controller;\n",
+        'interrupt-controller;\n        status = "reserved";\n',
+        1,
+    )
+    data = {
+        **SPECS["acme,bus"],
+        "args": [{"name": True}, {"clock": 0, "optional": True}],
+    }
+    specs = {"acme,bus": spec("acme,bus", data)}
+    assert 'BUS_DT_DEFINE(dt_bus, "bus");' in body(
+        generate(tmp_path, specs=specs, dts=dts)
+    )
+    data["args"][1] = {"clock": 0}
+    with pytest.raises(DtError, match="which is disabled"):
+        generate(tmp_path, specs={"acme,bus": spec("acme,bus", data)}, dts=dts)
+
+
 def test_power_domains_and_required_opps(tmp_path):
     classes = {
         **CLASSES,
@@ -2776,7 +2934,7 @@ def test_power_domains_and_required_opps(tmp_path):
     gen = dtmap.Generator(fdt.load(dtb), loaded, {"PMU", "RCC"})
     gen.run()
     assert "RCC(dt_rcc, PD(&dt_pmu, 0), 4);" in body(gen)
-    assert "PBL_DEVICE_DEPENDS(dt_rcc, &dt_rcc.dev, &dt_pmu.dev);" in body(gen)
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_rcc, &dt_pmu.dev);" in depends(gen)
 
 
 def test_entry_of_a_phandle_list(tmp_path):
@@ -3135,6 +3293,41 @@ REGS_RESET_DTS = """/dts-v1/;
 """
 
 
+def test_regs_leave_out_the_clock_of_a_provider_not_enabled(tmp_path):
+    for status in ("reserved", "disabled"):
+        dts = REGS_CLOCK_DTS.replace("STATUS", status)
+        text = regs(tmp_path, [], compatible="acme,lptimer", dts=dts)
+        assert "PBL_DT_REG_ACME_LPTIMER " in text
+        assert "PBL_DT_CLK_ACME_LPTIMER" not in text
+    text = regs(
+        tmp_path,
+        [],
+        compatible="acme,lptimer",
+        dts=REGS_CLOCK_DTS.replace("STATUS", "okay"),
+    )
+    assert "#define PBL_DT_CLK_ACME_LPTIMER 3U" in text
+
+
+REGS_CLOCK_DTS = """/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    rcc: clock-controller@2000 {
+        reg = <0x2000 0x400>;
+        #clock-cells = <1>;
+        status = "STATUS";
+    };
+
+    timer@3000 {
+        compatible = "acme,lptimer";
+        reg = <0x3000 0x400>;
+        clocks = <&rcc 3>;
+    };
+};
+"""
+
+
 def test_regs_of_the_reset_of_a_compatible(tmp_path):
     text = regs(tmp_path, [], compatible="acme,lptimer", dts=REGS_RESET_DTS)
     assert "#define PBL_DT_RST_ACME_LPTIMER 1161U" in text
@@ -3332,7 +3525,7 @@ def test_bad_roles_files_are_rejected(tmp_path, text, message):
 
 def test_roles_of_the_classes():
     roles = dtmap.load_roles(dtmap.load_classes(REPO))
-    assert roles["accel"][1] == "ACCEL"
+    assert roles["accel"][1] == "SENSOR_ACCEL"
     assert roles["console_uart"][1] is None
 
 
@@ -3426,10 +3619,7 @@ def test_io_channels(tmp_path):
         tmp_path, IO_CHANNEL_DTS % {"keys": keys}, IO_CHANNEL_SPECS, IO_CHANNEL_CLASSES
     )
     assert "KEYS_DEFINE(dt_node_keys, ADC_CHANNEL(&dt_adc, 6));" in body(gen)
-    assert (
-        "PBL_DEVICE_DEPENDS(dt_node_keys, &dt_node_keys.dev, &dt_adc.dev);"
-        in depends(gen)
-    )
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_node_keys, &dt_adc.dev);" in depends(gen)
 
 
 @pytest.mark.parametrize(
@@ -3521,10 +3711,7 @@ def test_nvmem_cells(tmp_path):
     text = NVMEM_DTS % {"cal": "0x24 0x8", "names": '"id", "calibration"'}
     gen = generate_with(tmp_path, text, NVMEM_SPECS, NVMEM_CLASSES)
     assert "ADC_DEFINE(dt_node_adc_2000, NVMEM_CELL(&dt_efuse, 36, 8));" in body(gen)
-    assert (
-        "PBL_DEVICE_DEPENDS(dt_node_adc_2000, &dt_node_adc_2000.dev, &dt_efuse.dev);"
-        in (depends(gen))
-    )
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_node_adc_2000, &dt_efuse.dev);" in depends(gen)
 
 
 @pytest.mark.parametrize(
@@ -3542,6 +3729,77 @@ def test_bad_nvmem_cells_fail(tmp_path, cal, names, message):
             NVMEM_SPECS,
             NVMEM_CLASSES,
         )
+
+
+OWN_CELL_DTS = """/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    efuse: efuse@1000 {
+        compatible = "acme,efuse";
+        reg = <0x1000 0x100>;
+
+        nvmem-layout {
+            compatible = "fixed-layout";
+            #address-cells = <1>;
+            #size-cells = <1>;
+
+            %(cell)s@8 {
+                reg = <0x8 0x10>;
+            };
+        };
+    };
+};
+"""
+
+OWN_CELL_SPECS = [
+    NVMEM_SPECS["acme,efuse"],
+    {
+        "compatible": "acme,efuse",
+        "config": "SOCINFO",
+        "class": "socinfo",
+        "symbol": "{sym}_socinfo",
+        "define": "SOCINFO_DEFINE",
+        "args": [{"nvmem-cell": True, "child": "nvmem-layout/unique-id"}],
+    },
+]
+
+OWN_CELL_CLASSES = {
+    **NVMEM_CLASSES,
+    "socinfo": {"class": "socinfo", "type": "struct socinfo", "include": "socinfo.h"},
+}
+
+
+def own_cell_generate(tmp_path, cell):
+    path, dtb = tmp_path / "t.dts", tmp_path / "t.dtb"
+    path.write_text(OWN_CELL_DTS % {"cell": cell})
+    subprocess.run(
+        [dtc(), "-@", "-q", "-I", "dts", "-O", "dtb", "-o", str(dtb), str(path)],
+        check=True,
+    )
+    group = [
+        dtmap.Spec(f"s{i}", s, OWN_CELL_CLASSES) for i, s in enumerate(OWN_CELL_SPECS)
+    ]
+    for s in group:
+        s.file = f"acme_efuse_{s.classes[0]}"
+    gen = dtmap.Generator(fdt.load(dtb), {"acme,efuse": group}, {"EFUSE", "SOCINFO"})
+    gen.run()
+    return gen
+
+
+def test_nvmem_cell_of_the_node_itself(tmp_path):
+    gen = own_cell_generate(tmp_path, "unique-id")
+    assert (
+        "SOCINFO_DEFINE(dt_efuse_socinfo, NVMEM_CELL(&dt_efuse, 8, 16));"
+        in instances(gen, "acme_efuse_socinfo")
+    )
+    assert "EFUSE_DEFINE(dt_efuse, 0x1000);" in instances(gen, "acme_efuse_nvmem")
+
+
+def test_nvmem_cell_of_the_node_itself_missing(tmp_path):
+    with pytest.raises(DtError, match="nvmem-cell"):
+        own_cell_generate(tmp_path, "other")
 
 
 NEXUS_DTS = """
@@ -3821,7 +4079,7 @@ def test_hwlocks_of_a_node_and_of_its_parent(tmp_path):
     gen.run()
     out = instances(gen, "acme_pinctrl")
     assert "PINCTRL_DEFINE(dt_node_pinctrl_2000, 0x2000, HWLOCK(&dt_hsem, 2));" in out
-    assert "&dt_node_pinctrl_2000.dev, &dt_hsem.dev);" in out
+    assert "PBL_DEVICE_DEPS_DEFINE(dt_node_pinctrl_2000, &dt_hsem.dev);" in depends(gen)
     assert "PINCTRL_DEFINE(dt_node_pinctrl_3000, 0x3000, NONE);" in out
     assert (
         "GPIO_DEFINE(dt_node_pinctrl_2000_gpio_2000, 0x2000, HWLOCK(&dt_hsem, 2));"
@@ -3969,3 +4227,99 @@ def test_kconfig_functions_read_regs_and_free_memory(tmp_path, monkeypatch):
     monkeypatch.setenv("DT_BUILD_DIR", str(tmp_path / "none"))
     assert k.dt_has_nodelabel(None, None, "rcc") == "n"
     assert k.dt_memory_free_size(None, None, "sram0") == "0x0"
+
+
+NEEDS_DTS = """/dts-v1/;
+/ {
+    #address-cells = <1>;
+    #size-cells = <1>;
+
+    efuse: efuse@1000 {
+        compatible = "acme,efuse";
+        reg = <0x1000 0x100>;
+    };
+
+    mac: ethernet@2000 {
+        compatible = "acme,mac";
+        reg = <0x2000 0x100>;
+    };
+};
+"""
+
+NEEDS_SPECS = {
+    "acme,efuse": {
+        "compatible": "acme,efuse",
+        "config": "SOCINFO",
+        "class": "socinfo",
+        "define": "SOCINFO_DEFINE",
+        "args": [{"name": True}],
+    },
+    "acme,mac": {
+        "compatible": "acme,mac",
+        "config": "MAC",
+        "class": "eth",
+        "define": "MAC_DEFINE",
+        "args": [{"name": True}],
+    },
+}
+
+NEEDS_CLASSES = {
+    "socinfo": {
+        "class": "socinfo",
+        "type": "struct socinfo",
+        "include": "socinfo.h",
+        "roles": {"socinfo": "SOCINFO"},
+    },
+    "eth": {
+        "class": "eth",
+        "type": "struct eth",
+        "include": "eth.h",
+        "needs": ["socinfo"],
+    },
+}
+
+
+def needs_generate(tmp_path, chosen, config=("SOCINFO", "MAC"), classes=NEEDS_CLASSES):
+    path, dtb = tmp_path / "t.dts", tmp_path / "t.dtb"
+    path.write_text(NEEDS_DTS)
+    subprocess.run(
+        [dtc(), "-@", "-q", "-I", "dts", "-O", "dtb", "-o", str(dtb), str(path)],
+        check=True,
+    )
+    loaded = {
+        name: dtmap.Spec(name, data, classes) for name, data in NEEDS_SPECS.items()
+    }
+    gen = dtmap.Generator(
+        fdt.load(dtb), loaded, set(config), dtmap.load_roles(classes), chosen
+    )
+    gen.run()
+    return gen
+
+
+def test_class_needs_the_device_of_a_role(tmp_path):
+    gen = needs_generate(tmp_path, {"socinfo": "efuse"})
+    assert "PBL_DEVICE_DEPENDS_LIST(dt_mac, &dt_mac.dev);" in instances(gen, "acme_mac")
+    assert depends(gen) == ["PBL_DEVICE_DEPS_DEFINE(dt_mac, &dt_efuse.dev);"]
+    assert "#include <socinfo.h>" in gen.deps_source()
+    assert gen.needs["&dt_mac.dev"] == ["&dt_efuse.dev"]
+
+
+def test_class_needs_no_role_the_board_leaves_out(tmp_path):
+    gen = needs_generate(tmp_path, {})
+    assert "PBL_DEVICE_DEPENDS" not in instances(gen, "acme_mac")
+
+
+def test_class_needs_no_role_whose_symbol_is_disabled(tmp_path):
+    gen = needs_generate(tmp_path, {"socinfo": "efuse"}, config=("MAC",))
+    assert "PBL_DEVICE_DEPENDS" not in instances(gen, "acme_mac")
+
+
+def test_class_needs_a_known_role(tmp_path):
+    classes = {**NEEDS_CLASSES, "eth": {**NEEDS_CLASSES["eth"], "needs": ["other"]}}
+    with pytest.raises(DtError, match="unknown role 'other'"):
+        needs_generate(tmp_path, {}, classes=classes)
+
+
+def test_class_needs_a_list_of_roles(tmp_path):
+    with pytest.raises(DtError, match="needs: not a list of roles"):
+        dtmap.load_class("eth.class.yaml", {**NEEDS_CLASSES["eth"], "needs": "socinfo"})

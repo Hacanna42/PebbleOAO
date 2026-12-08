@@ -12,9 +12,9 @@ config SOC_STM32H7
     select PINCTRL
     select SOC_HAS_IDLE_STATES
     select SOC_HAS_POWER_OFF
+    select SOC_STM32_HAS_WAKEUP_PINS
     select RAMFUNC if CPU_CORTEX_M4
     select REMOTEPROC if DT_HAS_ST_STM32H747_M4_ENABLED && CPU_CORTEX_M7
-    select TIMER_STM32_LPTIM
     help
       ST STM32H7 series, selected by its SoCs.
 

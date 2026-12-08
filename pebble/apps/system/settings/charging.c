@@ -6,7 +6,7 @@
 #include "applib/ui/menu_layer.h"
 #include "applib/ui/ui.h"
 #include <pbl/i18n/i18n.h>
-#include "pbl/services/battery/battery_charge_limit.h"
+#include "pebble/services/battery/battery_charge_limit.h"
 #include "shell/charging_preferences.h"
 
 #if defined(CONFIG_BOARD_OBELIX) || defined(CONFIG_BOARD_QEMU_EMERY)

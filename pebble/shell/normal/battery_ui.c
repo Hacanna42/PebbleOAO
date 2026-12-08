@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 
 #include "battery_ui.h"
 
@@ -10,8 +10,6 @@
 
 #include <pbl/i18n/i18n.h>
 #include <pbl/kernel/time.h>
-#include <pbl/services/battery/battery_curve.h>
-#include <pbl/services/clock.h>
 #include <pbl/util/math.h>
 #include <pbl/util/size.h>
 
@@ -24,11 +22,13 @@
 #include <applib/ui/ui.h>
 #include <kernel/ui/kernel_ui.h>
 #include <kernel/ui/modals/modal_manager.h>
+#include <pebble/services/battery/battery_curve.h>
+#include <pebble/services/clock.h>
 #include <resource/resource_ids.auto.h>
 #include <string.h>
 #include <kernel/event_loop.h>
-#include <pbl/services/battery/battery_charge_limit.h>
-#include <pbl/services/battery/battery_state.h>
+#include <pebble/services/battery/battery_charge_limit.h>
+#include <pebble/services/battery/battery_state.h>
 #include <pbl/kernel/work.h>
 #include <shell/system_theme.h>
 #include <shell/prefs.h>

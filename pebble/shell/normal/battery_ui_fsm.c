@@ -2,15 +2,11 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 #include "battery_ui.h"
-#include "pbl/services/battery/battery_charge_limit.h"
+#include "pebble/services/battery/battery_charge_limit.h"
 #include "shell/prefs.h"
 
 #include <stdint.h>
 
-#include <pbl/services/battery/battery_curve.h>
-#include <pbl/services/notifications/do_not_disturb.h>
-#include <pbl/services/vibe_pattern.h>
-#include <pbl/services/vibes/vibe_intensity.h>
 #include <pbl/util/ratio.h>
 #include <pbl/util/size.h>
 
@@ -18,6 +14,10 @@
 #include <apps/system_app_ids.h>
 #include <kernel/low_power.h>
 #include <kernel/ui/modals/modal_manager.h>
+#include <pebble/services/battery/battery_curve.h>
+#include <pebble/services/notifications/do_not_disturb.h>
+#include <pebble/services/vibe_pattern.h>
+#include <pebble/services/vibes/vibe_intensity.h>
 #include <process_management/app_manager.h>
 #include <shell/normal/watchface.h>
 

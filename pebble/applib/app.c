@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 
 #include "app.h"
 

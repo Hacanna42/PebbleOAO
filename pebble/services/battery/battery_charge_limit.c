@@ -1,10 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 Shashvat Prabhu */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/battery/battery_charge_limit.h"
+#include "pebble/services/battery/battery_charge_limit.h"
 
-#include <pbl/drivers/battery.h>
-#include <pbl/drivers/charger.h>
+#include <pbl/drivers/power/battery.h>
+#include <pbl/drivers/power/charger.h>
 #include <pbl/kernel/work.h>
 #include "shell/prefs.h"
 #include <pbl/logging/logging.h>

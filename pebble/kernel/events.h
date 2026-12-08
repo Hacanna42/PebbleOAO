@@ -6,25 +6,10 @@
 #include <stdint.h>
 #include <time.h>
 
-#include <pbl/drivers/battery.h>
+#include <pbl/drivers/power/battery.h>
 #include <pbl/kernel/compiler.h>
 #include <pbl/kernel/msgq.h>
 #include <pbl/pp/protocol.h>
-#include <pbl/services/battery/battery_monitor.h>
-#include <pbl/services/blob_db/api.h>
-#include <pbl/services/bluetooth/bluetooth_ctl.h>
-#include <pbl/services/hrm/hrm_manager.h>
-#include <pbl/services/imu/units.h>
-#include <pbl/services/music.h>
-#include <pbl/services/notifications/notifications.h>
-#include <pbl/services/put_bytes/put_bytes.h>
-#include <pbl/services/timeline/peek.h>
-#include <pbl/services/timeline/reminders.h>
-#include <pbl/services/touch/gesture_event.h>
-#include <pbl/services/touch/touch_event.h>
-#include <pbl/services/voice/voice.h>
-#include <pbl/services/voice_endpoint.h>
-#include <pbl/services/wakeup.h>
 
 #include <applib/accel_service.h>
 #include <applib/app_launch_button.h>
@@ -37,6 +22,21 @@
 #include <applib/voice/dictation_session.h>
 #include <apps/system/app_fetch_ui.h>
 #include <kernel/pebble_tasks.h>
+#include <pebble/services/battery/battery_monitor.h>
+#include <pebble/services/blob_db/api.h>
+#include <pebble/services/bluetooth/bluetooth_ctl.h>
+#include <pebble/services/hrm/hrm_manager.h>
+#include <pebble/services/imu/units.h>
+#include <pebble/services/music.h>
+#include <pebble/services/notifications/notifications.h>
+#include <pebble/services/put_bytes/put_bytes.h>
+#include <pebble/services/timeline/peek.h>
+#include <pebble/services/timeline/reminders.h>
+#include <pebble/services/touch/gesture_event.h>
+#include <pebble/services/touch/touch_event.h>
+#include <pebble/services/voice/voice.h>
+#include <pebble/services/voice_endpoint.h>
+#include <pebble/services/wakeup.h>
 #include <process_management/app_install_types.h>
 
 typedef struct PebblePhoneCaller PebblePhoneCaller;
@@ -553,16 +553,6 @@ typedef struct HRMSpO2Data { // 4 bytes
   uint8_t invalid : 1;     //!< raw algorithm invalid flag (debug)
 } HRMSpO2Data;
 
-#ifdef CONFIG_MFG
-typedef struct HRMCTRData { // 6 bytes
-  double ctr[6];
-} HRMCTRData;
-
-typedef struct HRMLeakageData { // 6 bytes
-  double leakage[6];
-} HRMLeakageData;
-#endif
-
 typedef struct HRMSubscriptionExpiringData { // 4 bytes
   HRMSessionRef session_ref;
 } HRMSubscriptionExpiringData;
@@ -571,10 +561,6 @@ typedef enum HRMEventType {
   HRMEvent_BPM = 0,
   HRMEvent_HRV,
   HRMEvent_SpO2,
-#ifdef CONFIG_MFG
-  HRMEvent_CTR,
-  HRMEvent_Leakage,
-#endif
   HRMEvent_SubscriptionExpiring
 } HRMEventType;
 
@@ -584,10 +570,6 @@ typedef struct PBL_PACKED PebbleHRMEvent { // 5 bytes
     HRMBPMData bpm;
     HRMHRVData hrv;
     HRMSpO2Data spo2;
-#ifdef CONFIG_MFG
-    HRMCTRData *ctr;
-    HRMLeakageData *leakage;
-#endif
     HRMSubscriptionExpiringData expiring;
   };
 } PebbleHRMEvent;

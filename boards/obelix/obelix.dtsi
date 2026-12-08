@@ -289,6 +289,14 @@
 	pinctrl-names = "default";
 	clock-frequency = <400000>;
 	status = "okay";
+
+	ppg: heart-rate@14 {
+		compatible = "goodix,gh3026";
+		reg = <0x14>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <44 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&pmic 3 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+	};
 };
 
 &mpi1 {
@@ -393,6 +401,15 @@
 	current-speed = <1000000>;
 	dmas = <&dmac1 0 SF32LB52_DMAC1_REQ_USART1_RX SF32LB52_DMA_PRIO_MEDIUM>;
 	dma-names = "rx";
+	status = "okay";
+};
+
+// The system timer, which keeps running in deep sleep
+&lptim1 {
+	status = "okay";
+};
+
+&lptim1_timer {
 	status = "okay";
 };
 

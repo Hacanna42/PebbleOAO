@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #include <pbl/devicetree.h>
-#include <pbl/drivers/can.h>
+#include <pbl/drivers/can/driver.h>
 #include <pbl/drivers/clk.h>
 #include <pbl/drivers/pinctrl.h>
 #include <pbl/drivers/reset.h>
@@ -275,16 +275,6 @@ static void prv_isr(const struct pbl_can_ipms_canfd *c) {
 static int prv_init(const struct pbl_can *can) {
   const struct pbl_can_ipms_canfd *c = prv_canfd(can);
   int ret;
-
-  ret = pbl_device_init(&c->clk.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = pbl_device_init(&c->rst.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
 
   ret = pbl_clk_enable(&c->clk);
   if (ret != 0) {

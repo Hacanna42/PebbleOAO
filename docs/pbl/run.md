@@ -19,7 +19,7 @@ pbl run -- -d guest_errors
 On a QEMU board, the `qemu` runner launches the firmware in the emulator:
 
 ```shell
-pbl configure --board qemu_emery
+pbl configure --board qemu_pebble/m33
 pbl build
 pbl run
 ```
@@ -42,7 +42,7 @@ operate it.
 
 ## On the host
 
-On a native board, the `native` runner starts the
+On the native board, the `native` runner starts the
 {doc}`native simulator <../development/emulation/native_simulator>`, with
 its external flash in `pebbleos-flash.bin` in the build directory, kept
 across runs, and the same two TCP ports as the emulator: the console on
@@ -51,7 +51,7 @@ that drives the simulated hardware on `localhost:12344`. Arguments after `--`
 are the program's own options, e.g. a window scale factor:
 
 ```shell
-pbl configure --board native_emery
+pbl configure --board native
 pbl build
 pbl run -- -s 2
 ```
@@ -62,13 +62,13 @@ the emulator.
 
 ## In a browser
 
-The `wasm` variant of a native board is run by the `wasm` runner: it serves
+The `wasm` variant of the native board is run by the `wasm` runner: it serves
 the build directory on `localhost`, port 8000 or `--http-port`, and opens
 the page in a browser, unless `--no-browser` is given. `Ctrl-C` stops it;
 reloading the page picks up a rebuild.
 
 ```shell
-pbl configure --board native_emery/wasm
+pbl configure --board native/wasm
 pbl build
 pbl run
 ```
@@ -85,7 +85,7 @@ with `--tty`, e.g. `/dev/ttyACM0` or `/dev/tty.usbmodem1102`:
 pbl run --tty /dev/ttyACM0
 ```
 
-With the watch in a {doc}`lab file <lab>`, its ports need not be given.
+With the device in a {doc}`lab file <lab>`, its ports need not be given.
 
 The first time, the system resources have to be written too. The `sftool`
 runner, and the `openocd` and `nrfutil` ones on asterix, take `--resources`;

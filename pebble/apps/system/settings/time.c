@@ -11,11 +11,6 @@
 #include <time.h>
 
 #include <pbl/i18n/i18n.h>
-#include <pbl/services/clock.h>
-#ifdef CONFIG_SPEAKER
-#include <pbl/services/hourly_chime.h>
-#endif
-#include <pbl/services/timezone_database.h>
 #include <pbl/util/string.h>
 
 #include <applib/app.h>
@@ -26,6 +21,11 @@
 #include <applib/ui/option_menu_window.h>
 #include <applib/ui/time_selection_window.h>
 #include <applib/ui/ui.h>
+#include <pebble/services/clock.h>
+#ifdef CONFIG_SPEAKER
+#include <pebble/services/hourly_chime.h>
+#endif
+#include <pebble/services/timezone_database.h>
 #include <shell/prefs.h>
 
 // 9 (TZ) continents: Africa, America, Antarctica, Asia, Atlantic, Australia,

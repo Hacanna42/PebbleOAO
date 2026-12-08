@@ -1,13 +1,13 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include <pbl/services/speaker/key_sounds.h>
+#include <pebble/services/speaker/key_sounds.h>
 #include <pbl/i18n/i18n.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/notifications/do_not_disturb.h>
-#include <pbl/services/notifications/do_not_disturb_toggle.h>
 
 #include <applib/ui/action_toggle.h>
+#include <pebble/services/notifications/do_not_disturb.h>
+#include <pebble/services/notifications/do_not_disturb_toggle.h>
 
 PBL_LOG_MODULE_DECLARE(service_notifications, CONFIG_SERVICE_NOTIFICATIONS_LOG_LEVEL);
 

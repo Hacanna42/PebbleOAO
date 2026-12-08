@@ -15,6 +15,11 @@ add_custom_command(
 )
 add_custom_target(pbl_timezone_fixture DEPENDS ${timezone_fixture})
 
+pbl_clar_test(test_analytics_data_logging
+  SOURCES
+    pebble/services/data_logging/analytics.c
+)
+
 pbl_clar_test(test_language_pack_protocol
   SOURCES pebble/kernel/language_pack_protocol.c
 )
@@ -47,7 +52,7 @@ pbl_clar_test(test_language_pack
   SOURCES
     subsys/i18n/i18n.c
     pebble/services/language_pack/language_pack.c
-    tests/fakes/fake_bootbits.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_rtc.c
   OVERRIDES dummy_board
 )
@@ -68,8 +73,8 @@ pbl_clar_test(test_language_pack_storage
     subsys/fs/pfs/pfs_fs.c
     tests/fakes/fake_pfs.c
     pebble/services/process_management/app_file.c
-    drivers/flash/flash_crc.c
-    tests/fakes/fake_bootbits.c
+    drivers/flash/crc.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_spi_flash.c
     tests/fakes/fake_rtc.c
     tests/fixtures/resources/builtin_resources.auto.c
@@ -180,6 +185,7 @@ pbl_clar_test(test_debounced_connection_service
     tests/fakes/fake_rtc.c
     tests/fakes/fake_session.c
     pebble/services/debounced_connection_service/service.c
+    kernel/timezone.c
     pebble/services/clock/time.c
 )
 
@@ -193,7 +199,7 @@ pbl_clar_test(test_clock
   MODULES resources time
   SOURCES
     subsys/i18n/i18n.c
-    tests/fakes/fake_bootbits.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_rtc.c
     tests/fakes/fake_events.c
     pebble/services/timezone_database/service.c
@@ -215,7 +221,7 @@ pbl_clar_test(test_wakeup
   SOURCES
     pebble/process_management/pebble_process_info.c
     pebble/services/wakeup/service.c
-    tests/fakes/fake_bootbits.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_rtc.c
   OVERRIDES dummy_board
 )
@@ -225,7 +231,7 @@ pbl_clar_test(test_migrate_wakeup
   SOURCES
     pebble/process_management/pebble_process_info.c
     pebble/services/wakeup/service.c
-    tests/fakes/fake_bootbits.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_rtc.c
   OVERRIDES dummy_board
 )
@@ -315,7 +321,7 @@ pbl_clar_test(test_app_install_manager
     pebble/process_management/pebble_process_md.c
     pebble/services/blob_db/app_db.c
     pebble/process_management/pebble_process_info.c
-    drivers/flash/flash_crc.c
+    drivers/flash/crc.c
     tests/fakes/fake_rtc.c
     tests/fixtures/resources/builtin_resources.auto.c
     tests/fakes/fake_system_app_registry_apps.c
@@ -325,7 +331,7 @@ pbl_clar_test(test_app_install_manager
 pbl_clar_test(test_app_menu_data_source
   MODULES settings rand gtypes
   SOURCES
-    drivers/flash/flash_crc.c
+    drivers/flash/crc.c
     pebble/process_management/app_install_manager.c
     pebble/process_management/app_menu_data_source.c
     pebble/process_management/pebble_process_info.c
@@ -374,13 +380,18 @@ pbl_clar_test(test_accel_manager
   SOURCES
     drivers/base/device.c
     drivers/timer/timer.c
-    drivers/imu/accel.c
+    drivers/sensor/sensor.c
     pebble/services/accel_manager/service.c
+    subsys/sensing/sensing.c
     tests/fakes/fake_events.c
   DEFINES
     CONFIG_DEVICE_LOG_LEVEL=0
-    CONFIG_SERVICE_ACCEL_MANAGER_BATCH_SAMPLES=25
-    CONFIG_DEVICE_LOG_LEVEL=0
+    CONFIG_DRIVER_SENSOR_LOG_LEVEL=0
+    CONFIG_SENSING_LOG_LEVEL=0
+    CONFIG_SENSING_SENSORS=2
+    CONFIG_SENSING_BUFFER_FRAMES=200
+    CONFIG_SERVICE_ACCEL_MANAGER_SHAKE_THRESHOLD_MIN=1000
+    CONFIG_SERVICE_ACCEL_MANAGER_SHAKE_THRESHOLD_MAX=9000
   OVERRIDES dummy_board
 )
 
@@ -516,7 +527,7 @@ pbl_clar_test(test_voice_speex
 pbl_clar_test(test_prf_update
   SOURCES
     pebble/services/prf_update/service.c
-    tests/fakes/fake_bootbits.c
+    tests/fakes/fake_bootbit.c
     tests/fakes/fake_spi_flash.c
   DEFINES CONFIG_SERVICE_PRF_UPDATE_LOG_LEVEL=4
   OVERRIDES dummy_board

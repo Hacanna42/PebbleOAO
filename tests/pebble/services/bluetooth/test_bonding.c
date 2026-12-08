@@ -8,12 +8,12 @@
 #include <pbl/bluetooth/gap.h>
 #include <pbl/bluetooth/prf_store.h>
 #include <pbl/drivers/rng.h>
-#include <pbl/services/bluetooth/bonding.h>
-#include <pbl/services/bluetooth/gateway.h>
 #include <pbl/util/size.h>
 
 #include <clar.h>
 #include <fake_spi_flash.h>
+#include <pebble/services/bluetooth/bonding.h>
+#include <pebble/services/bluetooth/gateway.h>
 
 #define MAX_BONDS 4
 
@@ -87,10 +87,17 @@ int pbl_bt_unpair(const ble_addr_t *addr) {
   return 0;
 }
 
-int rng_rand(uint32_t *rand_out) {
-  static uint32_t s_next = 0x1234;
+const struct pbl_rng *const RNG = nullptr;
 
-  *rand_out = s_next++;
+int pbl_rng_read(const struct pbl_rng *rng, void *buf, size_t len) {
+  static uint32_t s_next = 0x1234;
+  uint8_t *out = buf;
+
+  for (size_t i = 0U; i < len; i += sizeof(s_next)) {
+    uint32_t word = s_next++;
+
+    memcpy(&out[i], &word, len - i < sizeof(word) ? len - i : sizeof(word));
+  }
 
   return 0;
 }

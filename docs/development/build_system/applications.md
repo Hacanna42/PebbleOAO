@@ -29,7 +29,7 @@ target_sources(app PRIVATE src/main.c)
 #include <stdio.h>
 
 int main(void) {
-  printf("Hello World! %s\n", CONFIG_BOARD);
+  printf("Hello World! %s\n", CONFIG_BOARD_TARGET);
 
   return 0;
 }
@@ -46,7 +46,7 @@ can use every `pbl_*` helper described in {doc}`cmake`.
 {doc}`../../pbl/configure` takes the application's directory:
 
 ```shell
-pbl configure --board qemu_emery samples/hello_world
+pbl configure --board qemu_pebble/m33 samples/hello_world
 pbl build
 pbl run
 ```
@@ -57,14 +57,14 @@ QEMU monitor:
 
 ```text
 *** Booting PebbleOS v4.47.0 ***
-Hello World! qemu_emery
+Hello World! qemu_pebble/m33
 ```
 
 Plain CMake needs to be told where PebbleOS is, with the `PEBBLEOS_BASE`
 environment variable or with `-DPebbleOS_DIR=`:
 
 ```shell
-cmake -B build -GNinja -S samples/hello_world -DBOARD=qemu_emery \
+cmake -B build -GNinja -S samples/hello_world -DBOARD=qemu_pebble/m33 \
   -DPebbleOS_DIR=$PWD/cmake
 cmake --build build
 ```
@@ -118,7 +118,7 @@ tree: it defines its options and sources PebbleOS's with
 precedence over PebbleOS's own.
 
 Driver classes, subsystems and optional kernel features are off unless
-the application asks for them, e.g. `CONFIG_ACCEL=y` or `CONFIG_BT=y`: a
+the application asks for them, e.g. `CONFIG_SENSOR_ACCEL=y` or `CONFIG_BT=y`: a
 board's defconfig only selects its SoC, boot chain and console
 UART, so `hello_world` builds little more than the kernel. Even the
 console is the application's choice: `hello_world` enables it, and
@@ -150,3 +150,17 @@ elsewhere, such as RAM, is left out. Images flash in the order added, the
 application last, and the build lists them in `images.yaml`. The first is
 the one the boot ROM starts, so what the ROM reads to start it is flashed
 with it. `pbl run` flashes them all, or those given with `--image`.
+
+A bootloader may expect the application's image in a format of its own,
+such as with a header ahead of it. The application then defines
+`pbl_app_image(INPUT OUTPUT)`, which adds the command making `OUTPUT`, the
+image flashed and bundled, from `INPUT`, the plain one (`pebbleos.raw.hex`
+or `pebbleos.raw.bin`):
+
+```cmake
+function(pbl_app_image input output)
+  add_custom_command(OUTPUT ${output}
+    COMMAND add_header ${input} ${output}
+    DEPENDS ${input} VERBATIM)
+endfunction()
+```

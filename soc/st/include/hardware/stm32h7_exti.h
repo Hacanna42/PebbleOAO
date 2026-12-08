@@ -9,6 +9,7 @@
 
 #define STM32H7_EXTI_RTSR1_OFFSET  0x0000
 #define STM32H7_EXTI_FTSR1_OFFSET  0x0004
+#define STM32H7_EXTI_SWIER1_OFFSET 0x0008
 #define STM32H7_EXTI_C1IMR1_OFFSET 0x0080
 #define STM32H7_EXTI_C1EMR1_OFFSET 0x0084
 #define STM32H7_EXTI_C1PR1_OFFSET  0x0088
@@ -48,26 +49,23 @@
 #define STM32H7_EXTI_OTHER_IMR1_OFFSET \
   (STM32H7_EXTI_C1IMR1_OFFSET + (0x0040 - STM32H7_EXTI_CORE_OFFSET))
 
-/* The interrupt mask register of a line, of the core running the code */
-#define STM32H7_EXTI_CORE_IMR_OFFSET(line) (STM32H7_EXTI_CORE_IMR1_OFFSET + ((line) / 32U) * 0x10U)
+/* The trigger selection registers of a line */
+#define STM32H7_EXTI_RTSR_OFFSET(line) (STM32H7_EXTI_RTSR1_OFFSET + ((line) / 32U) * 0x20U)
+#define STM32H7_EXTI_FTSR_OFFSET(line) (STM32H7_EXTI_FTSR1_OFFSET + ((line) / 32U) * 0x20U)
 
-/* The NVIC interrupt of the lines a device interrupts through */
-#define STM32H7_EXTI_IRQ(line)  STM32H7_EXTI_IRQ_(line)
-#define STM32H7_EXTI_IRQ_(line) STM32H7_EXTI_LINE##line##_IRQ
-#define STM32H7_EXTI_LINE17_IRQ 41
-#define STM32H7_EXTI_LINE47_IRQ 93
-#define STM32H7_EXTI_LINE48_IRQ 138
-#define STM32H7_EXTI_LINE77_IRQ 125
-#define STM32H7_EXTI_LINE78_IRQ 126
+/* The software trigger register of a line */
+#define STM32H7_EXTI_SWIER_OFFSET(line) (STM32H7_EXTI_SWIER1_OFFSET + ((line) / 32U) * 0x20U)
+
+/* The interrupt mask and pending registers of a line, of the core running the code */
+#define STM32H7_EXTI_CORE_IMR_OFFSET(line) (STM32H7_EXTI_CORE_IMR1_OFFSET + ((line) / 32U) * 0x10U)
+#define STM32H7_EXTI_CORE_PR_OFFSET(line)  (STM32H7_EXTI_CORE_PR1_OFFSET + ((line) / 32U) * 0x10U)
+
+/* The interrupt mask register of a line, of the other core */
+#define STM32H7_EXTI_OTHER_IMR_OFFSET(line) \
+  (STM32H7_EXTI_OTHER_IMR1_OFFSET + ((line) / 32U) * 0x10U)
 
 /* Lines 55 to 60, of the PWR wakeup pins, in the second set of registers */
 #define EXTI_LINES2_WKUP PBL_GENMASK(28, 23)
 
 /* Line 80, of the SEV of the Cortex-M7, in the third set */
 #define EXTI_LINES3_CM7_SEV PBL_BIT(16)
-
-/* SYSCFG register offsets */
-
-#define STM32H7_SYSCFG_EXTICR_OFFSET(line) (0x0008 + ((line) / 4U) * 4U)
-
-#define SYSCFG_EXTICR_MASK(line) (0xfU << (((line) % 4U) * 4U))

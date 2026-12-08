@@ -9,17 +9,17 @@
 #include <pbl/kernel/mutex.h>
 #include <pbl/kernel/time.h>
 #include <pbl/kernel/work.h>
-#include <pbl/services/accel_manager.h>
-#include <pbl/services/hrm/hrm_manager.h>
-#include <pbl/services/language_pack.h>
-#include <pbl/services/light.h>
-#include <pbl/services/touch/touch.h>
-#include <pbl/services/touch/touch_nav_service.h>
 #include <pbl/util/units.h>
 
 #include <applib/graphics/gtypes.h>
 #include <apps/system/timeline/timeline.h>
 #include <apps/system/toggle/quiet_time.h>
+#include <pebble/services/accel_manager.h>
+#include <pebble/services/hrm/hrm_manager.h>
+#include <pebble/services/language_pack.h>
+#include <pebble/services/light.h>
+#include <pebble/services/touch/touch.h>
+#include <pebble/services/touch/touch_nav_service.h>
 #include <popups/timeline/peek.h>
 #include <process_management/app_install_manager.h>
 #include <resource/language_pack.h>
@@ -33,23 +33,23 @@
 #include <shell/prefs_private.h>
 #include <shell/system_theme.h>
 #ifdef CONFIG_ORIENTATION_MANAGER
-#include <pbl/services/orientation_manager.h>
+#include <pebble/services/orientation_manager.h>
 #endif
 
 #include <pbl/analytics/analytics.h>
 #include <pbl/kernel/assert.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/activity/activity.h>
-#include <pbl/services/activity/activity_insights.h>
-#include <pbl/services/stationary.h>
-#include <pbl/services/timeline/peek.h>
 #include <pbl/settings/settings.h>
 #include <pbl/util/size.h>
 #include <pbl/util/uuid.h>
 
 #include <kernel/event_loop.h>
 #include <kernel/events.h>
-#include <pbl/services/battery/battery_charge_limit.h>
+#include <pebble/services/activity/activity.h>
+#include <pebble/services/activity/activity_insights.h>
+#include <pebble/services/battery/battery_charge_limit.h>
+#include <pebble/services/stationary.h>
+#include <pebble/services/timeline/peek.h>
 #include <shell/charging_preferences.h>
 
 static PBL_MUTEX_DEFINE(s_mutex);
@@ -308,6 +308,9 @@ static uint8_t s_activity_sleep_algorithm = ActivitySleepAlgorithm_VanHees;
 
 #define PREF_KEY_ACTIVITY_INSIGHTS_STYLE "activityInsightsStyle"
 static uint8_t s_activity_insights_style = ActivityInsightsStyle_Standard;
+
+#define PREF_KEY_ACTIVITY_SUMMARY_MINUTE "activitySummaryMinute"
+static uint16_t s_activity_summary_minute = ACTIVITY_DEFAULT_SUMMARY_MINUTE;
 
 #define PREF_KEY_ALARMS_APP_OPENED "alarmsAppOpened"
 static uint8_t s_alarms_app_opened = 0;
@@ -880,6 +883,12 @@ static bool prv_set_s_activity_insights_style(uint8_t *style) {
   return true;
 }
 
+static bool prv_set_s_activity_summary_minute(uint16_t *minute) {
+  const bool valid = *minute < PBL_MIN_PER_DAY;
+  s_activity_summary_minute = valid ? *minute : ACTIVITY_DEFAULT_SUMMARY_MINUTE;
+  return valid;
+}
+
 static bool prv_set_s_alarms_app_opened(uint8_t *version) {
   s_alarms_app_opened = *version;
   return true;
@@ -904,18 +913,18 @@ static bool prv_set_s_activity_hrm_preferences(ActivityHRMSettings *new_settings
   // for the setting
   s_activity_hrm_preferences = *new_settings;
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   hrm_manager_handle_prefs_changed();
-#endif // CONFIG_HRM
+#endif // CONFIG_SERVICE_HRM
   return true;
 }
 
 static bool prv_set_s_activity_spo2_preferences(ActivitySpO2Settings *new_settings) {
   s_activity_spo2_preferences = *new_settings;
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   hrm_manager_handle_prefs_changed();
-#endif // CONFIG_HRM
+#endif // CONFIG_SERVICE_HRM
   return true;
 }
 
@@ -1289,7 +1298,7 @@ static void prv_migrate_dark_mode_ambient(struct pbl_settings_file *file) {
 static void prv_pref_set(const char *key, const void *value, size_t val_len);
 
 void shell_prefs_init(void) {
-#ifdef CONFIG_QEMU
+#ifdef CONFIG_SOC_QEMU_PEBBLE
   s_backlight_intensity = BACKLIGHT_INTENSITY_MAX; // Blinding
 #else
   // Match the Standard preset so fresh devices report Mode: Standard.
@@ -2378,6 +2387,19 @@ void activity_prefs_set_insights_style(ActivityInsightsStyle style) {
   }
 }
 
+uint16_t activity_prefs_get_activity_summary_minute(void) {
+  if (s_activity_summary_minute >= PBL_MIN_PER_DAY) {
+    return ACTIVITY_DEFAULT_SUMMARY_MINUTE;
+  }
+  return s_activity_summary_minute;
+}
+
+void activity_prefs_set_activity_summary_minute(uint16_t minute) {
+  if ((minute < PBL_MIN_PER_DAY) && (s_activity_summary_minute != minute)) {
+    prv_pref_set(PREF_KEY_ACTIVITY_SUMMARY_MINUTE, &minute, sizeof(minute));
+  }
+}
+
 void activity_prefs_tracking_set_enabled(bool enable) {
   s_activity_preferences.tracking_enabled = enable;
   prv_activity_pref_set();
@@ -2447,7 +2469,7 @@ bool activity_prefs_heart_rate_is_enabled(void) {
   return s_activity_hrm_preferences.enabled;
 }
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 HRMonitoringInterval activity_prefs_get_hrm_measurement_interval(void) {
   uint8_t interval = s_activity_hrm_preferences.measurement_interval;
   if (interval >= HRMonitoringIntervalCount) {
@@ -2668,7 +2690,7 @@ void shell_prefs_set_menu_scroll_vibe_behavior(MenuScrollVibeBehavior behavior) 
 static void prv_collect_settings(void) {
   PBL_ANALYTICS_SET_UNSIGNED(settings_health_tracking_enabled,
                              activity_prefs_tracking_is_enabled());
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   PBL_ANALYTICS_SET_UNSIGNED(settings_health_hrm_enabled, activity_prefs_heart_rate_is_enabled());
   PBL_ANALYTICS_SET_UNSIGNED(settings_health_hrm_measurement_interval,
                              activity_prefs_get_hrm_measurement_interval());

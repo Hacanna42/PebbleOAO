@@ -8,7 +8,7 @@
 #include "kernel/events.h"
 #include "kernel/pebble_tasks.h"
 #include <pbl/kernel/time.h>
-#include <pbl/services/clock.h>
+#include <pebble/services/clock.h>
 #include "stubs_fonts.h"
 #include "stubs_logging.h"
 

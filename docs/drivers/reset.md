@@ -3,6 +3,11 @@
 A reset controller drives reset lines. A consumer takes its line from the
 devicetree and asserts or pulses it.
 
+Consumers include `include/pbl/drivers/reset.h`, where the
+controller is opaque. Controller drivers include
+`include/pbl/drivers/reset/driver.h`, which adds the controller structure,
+its operations and the class state and initializer macros.
+
 | | |
 | --- | --- |
 | Directory | `drivers/reset` |
@@ -15,4 +20,4 @@ devicetree and asserts or pulses it.
 | Driver | Compatible | Kconfig |
 | --- | --- | --- |
 | SiFli SF32LB RCC | `sifli,sf32lb57-hpsys-rcc`, `sifli,sf32lb52-hpsys-rcc` | `CONFIG_RESET_SF32LB` |
-| STM32H7 RCC | `st,stm32h743-rcc` | `CONFIG_RESET_STM32H7` |
+| STM32 RCC | `st,stm32g4-rcc`, `st,stm32h743-rcc` | `CONFIG_RESET_STM32` |

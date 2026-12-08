@@ -14,14 +14,40 @@ endchoice
 # PBLBOOT runs the image in place from its slot. The recovery image has to fit
 # the partition it is stored in.
 config FLASH_OFFSET
-    default $(dt_partition_offset,safe-firmware) if PBLBOOT && FIRMWARE_AREA_RECOVERY
-    default $(dt_partition_offset,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_offset,firmware-slot-0) if PBLBOOT
+    default $(dt_partition_offset,safe-firmware) if BOOT_PBLBOOT && FIRMWARE_AREA_RECOVERY
+    default $(dt_partition_offset,firmware-slot-1) if BOOT_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_offset,firmware-slot-0) if BOOT_PBLBOOT
+
+# PBLBOOT reads its image header ahead of the firmware
+config FIRMWARE_OFFSET
+    default 4096 if BOOT_PBLBOOT
 
 config FW_FLASH_SIZE
     default $(dt_partition_size,safe-firmware) if FIRMWARE_AREA_RECOVERY && $(dt_has_partition,safe-firmware)
-    default $(dt_partition_size,firmware-slot-1) if PBLBOOT && FIRMWARE_SLOT = 1
-    default $(dt_partition_size,firmware-slot-0) if PBLBOOT
+    default $(dt_partition_size,firmware-slot-1) if BOOT_PBLBOOT && FIRMWARE_SLOT = 1
+    default $(dt_partition_size,firmware-slot-0) if BOOT_PBLBOOT
+
+config SENSOR_ACCEL
+    default y
+
+config VIBE
+    default y
+
+config ALS
+    default y
+
+config BACKLIGHT
+    default y
+
+config CHARGER
+    default y
+
+config SERVICE_WEATHER
+    default y if !RECOVERY_FW
+
+# The fault log tells a stack guard hit from an app region fault by the MPU regions
+config KERNEL_MPU_FAULT_DUMP
+    default y if MPU
 
 config CONSOLE
     default y if !RELEASE || MFG
@@ -29,10 +55,16 @@ config CONSOLE
 config CONSOLE_IMAGING
     default y
     depends on CONSOLE
+    depends on $(has_partition,safe-firmware)
+    depends on $(has_partition,system-resources-bank-0) && $(has_partition,system-resources-bank-1)
 
 config COREDUMP
     default y
     depends on ARCH_HAS_COREDUMP
+
+config SOCINFO
+    default y
+    depends on SOC_HAS_UNIQUE_ID
 
 config DEBUGGER_AWARE
     default y if !RELEASE
@@ -52,13 +84,9 @@ config FP_SOFTFP_ABI
     default y
     depends on CPU_HAS_FPU
 
-config GH3X2X_ALGO
-    default n if RECOVERY_FW && !MFG
-    depends on HRM_GH3X2X
-
-config HRM_GH3X2X_FACTORY_TEST
-    default y if MFG
-    depends on HRM && GH3X2X_ALGO
+config HRM_BACKEND_GOODIX
+    default n if RECOVERY_FW
+    depends on SENSOR_PPG_GH3X2X
 
 config KERNEL_STACK_GUARD
     default y
@@ -97,6 +125,74 @@ config SHELL
 config USERSPACE
     default y
     depends on ARCH_HAS_USERSPACE && MPU
+
+config TOUCH
+    default PLATFORM_TOUCH
+
+config SPEAKER
+    default PLATFORM_SPEAKER
+
+# The emulator has the optical front end of Emery, which it simulates.
+config SENSOR_PPG
+    default y if PLATFORM_EMERY && SOC_QEMU_PEBBLE
+
+config BACKLIGHT_QEMU_COLOR
+    default PLATFORM_RGB_BACKLIGHT
+    depends on BACKLIGHT_QEMU
+
+# The emulator and a native build show the display of the platform, with the
+# resources of the emulator of that platform.
+
+config DISPLAY_QEMU_WIDTH
+    default PLATFORM_DISPLAY_WIDTH
+    depends on DISPLAY_QEMU
+
+config DISPLAY_QEMU_HEIGHT
+    default PLATFORM_DISPLAY_HEIGHT
+    depends on DISPLAY_QEMU
+
+choice DISPLAY_QEMU_FORMAT
+    default DISPLAY_QEMU_FORMAT_MONO if !PLATFORM_COLOR
+    default DISPLAY_QEMU_FORMAT_XRGB2222
+endchoice
+
+config DISPLAY_QEMU_ROUND
+    default PLATFORM_ROUND
+    depends on DISPLAY_QEMU
+
+# Gabbro's panel
+choice DISPLAY_QEMU_ROUND_MASK
+    default DISPLAY_QEMU_ROUND_MASK_LS013B7DD02 if PLATFORM_GABBRO
+endchoice
+
+config TOUCH_QEMU_SIZE_X
+    default PLATFORM_DISPLAY_WIDTH
+    depends on TOUCH_QEMU
+
+config TOUCH_QEMU_SIZE_Y
+    default PLATFORM_DISPLAY_HEIGHT
+    depends on TOUCH_QEMU
+
+config DISPLAY_SDL_WIDTH
+    default PLATFORM_DISPLAY_WIDTH
+    depends on DISPLAY_SDL
+
+config DISPLAY_SDL_HEIGHT
+    default PLATFORM_DISPLAY_HEIGHT
+    depends on DISPLAY_SDL
+
+config DISPLAY_SDL_MONO
+    default y if !PLATFORM_COLOR
+    depends on DISPLAY_SDL
+
+config DISPLAY_SDL_ROUND
+    default PLATFORM_ROUND
+    depends on DISPLAY_SDL
+
+config RESOURCES_BOARD
+    default "qemu_emery" if (BOARD_NATIVE || BOARD_QEMU_PEBBLE) && PLATFORM_EMERY
+    default "qemu_flint" if (BOARD_NATIVE || BOARD_QEMU_PEBBLE) && PLATFORM_FLINT
+    default "qemu_gabbro" if (BOARD_NATIVE || BOARD_QEMU_PEBBLE) && PLATFORM_GABBRO
 
 # The SDK platform, and what follows from it.
 rsource "Kconfig.platform"
@@ -177,7 +273,26 @@ config MFG
 
 rsource "apps/Kconfig"
 rsource "kernel/Kconfig"
+rsource "mfg/Kconfig"
+rsource "samsa/Kconfig"
 rsource "services/Kconfig"
+rsource "subsys/Kconfig"
+
+config REBOOT_REASON_RETAINED_OFFSET
+    int "Reboot reason offset"
+    default 20
+    help
+      Offset in bytes of the 4 words holding the reboot reason in the
+      retained memory.
+
+config LAST_APP_SLOT_RETAINED_OFFSET
+    int "Last launched app slot offset"
+    default 76 if SOC_NRF52
+    default 36 if SOC_SF32LB52
+    default 40
+    help
+      Offset in bytes of the word holding the slot of the last launched
+      app in the retained memory.
 
 config BOOTLOADER_DFU
     bool "Bootloader USB DFU"
@@ -203,18 +318,21 @@ config BACKLIGHT_STANDARD_INTENSITY
 
 config DYNAMIC_BACKLIGHT
     bool "Dynamic backlight"
+    depends on ALS && BACKLIGHT
     help
       Adjust backlight intensity based on ambient light readings.
       Requires an ambient light sensor.
 
 config ACCEL_SENSITIVITY
     bool "Accelerometer sensitivity setting"
+    depends on SENSOR_ACCEL
     help
       Expose the accelerometer tap/shake sensitivity adjustment in
       Settings.
 
 config APP_SCALING
     bool "App scaling"
+    default y if PLATFORM_DISPLAY_WIDTH > PLATFORM_LEGACY_2X_DISPLAY_WIDTH
     help
       Scale legacy lower-resolution apps to the current display via
       the compositor.
@@ -226,8 +344,16 @@ config ORIENTATION_MANAGER
       Settings. Independent of CONFIG_SERVICE_ORIENTATION_MANAGER,
       which controls whether the underlying service is built.
 
+# Third-party apps call the firmware through the SDK shims. The recovery
+# firmware runs none, and a firmware for a CPU other than a watch's only runs
+# them with Samsa interpreting them.
+config APP_SDK
+    bool
+    default y if !RECOVERY_FW && (CPU_CORTEX_M || SAMSA)
+
 config MODDABLE_XS
     bool "Moddable XS JavaScript engine"
+    default PLATFORM_MODDABLE_XS
     depends on USERSPACE && !RECOVERY_FW
     help
       Build Moddable XS support for running JavaScript apps.
@@ -278,11 +404,6 @@ config UI_DEBUG
     bool "UI debug commands"
     help
       Enable the window dump and layer nudge CLI commands.
-
-config MALLOC_INSTRUMENTATION
-    bool "Malloc instrumentation"
-    help
-      Track the caller PC of every heap allocation.
 
 config PERFORMANCE_TESTS
     bool "Performance test instrumentation"

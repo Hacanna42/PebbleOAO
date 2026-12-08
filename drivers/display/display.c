@@ -4,7 +4,7 @@
 #include <errno.h>
 #include <string.h>
 
-#include <pbl/drivers/display.h>
+#include <pbl/drivers/display/driver.h>
 #include <pbl/drivers/ram.h>
 #include <pbl/kernel/irq.h>
 #include <pbl/kernel/reboot.h>
@@ -14,6 +14,7 @@
 #include <pbl/logging/logging.h>
 #include <pbl/util/math.h>
 #include <pbl/util/misc.h>
+#include <pbl/util/size.h>
 
 PBL_LOG_MODULE_DEFINE(driver_display, CONFIG_DRIVER_DISPLAY_LOG_LEVEL);
 
@@ -25,14 +26,7 @@ struct prv_sync {
 };
 
 static uint32_t prv_pitch(const struct pbl_display_props *props) {
-  switch (props->format) {
-    case PBL_DISPLAY_FORMAT_MONO:
-      return PBL_DIV_ROUND_UP(props->width, 8U);
-    case PBL_DISPLAY_FORMAT_RGB565:
-      return props->width * 2U;
-    default:
-      return props->width;
-  }
+  return pbl_display_format_pitch(props->format, props->width);
 }
 
 // A framebuffer in a RAM device keeps it powered, for as long as the display is there
@@ -48,11 +42,6 @@ static int prv_framebuffer_init(const struct pbl_display *disp) {
 #ifdef CONFIG_RAM
   if (disp->framebuffer_ram != nullptr) {
     int ret;
-
-    ret = pbl_device_init(&disp->framebuffer_ram->dev);
-    if (ret != 0) {
-      return ret;
-    }
 
     ret = pbl_ram_get(disp->framebuffer_ram);
     if (ret != 0) {
@@ -141,6 +130,26 @@ void pbl_display_complete(const struct pbl_display *disp, int status) {
   cb(status, arg);
 }
 
+int pbl_display_init(const struct pbl_display *disp) {
+  return pbl_device_init(&disp->dev) == 0 ? 0 : -ENODEV;
+}
+
+const struct pbl_display_props *pbl_display_get_props(const struct pbl_display *disp) {
+  return &disp->props;
+}
+
+uint16_t pbl_display_max_update_rows(const struct pbl_display *disp) {
+  const struct pbl_display_props *props = &disp->props;
+
+  return (props->max_update_rows != 0U) ? props->max_update_rows : props->height;
+}
+
+uint16_t pbl_display_round_inset(const struct pbl_display *disp, uint16_t y) {
+  const struct pbl_display_props *props = &disp->props;
+
+  return props->round_mask[(y < props->height / 2) ? y : (props->height - 1 - y)];
+}
+
 int pbl_display_enable(const struct pbl_display *disp) {
   if (!pbl_device_is_ready(&disp->dev)) {
     return -ENODEV;
@@ -172,6 +181,72 @@ int pbl_display_set_rotated(const struct pbl_display *disp, bool rotated) {
   disp->state->rotated = rotated;
 
   return 0;
+}
+
+const char *pbl_display_format_name(enum pbl_display_format format) {
+  static const char *const names[] = {
+    [PBL_DISPLAY_FORMAT_MONO] = "mono",
+    [PBL_DISPLAY_FORMAT_L2] = "l2",
+    [PBL_DISPLAY_FORMAT_L4] = "l4",
+    [PBL_DISPLAY_FORMAT_L8] = "l8",
+    [PBL_DISPLAY_FORMAT_XRGB1111] = "xrgb1111",
+    [PBL_DISPLAY_FORMAT_XRGB2222] = "xrgb2222",
+    [PBL_DISPLAY_FORMAT_I8] = "i8",
+    [PBL_DISPLAY_FORMAT_RGB565] = "rgb565",
+    [PBL_DISPLAY_FORMAT_RGB565_BE] = "rgb565_be",
+    [PBL_DISPLAY_FORMAT_RGB888] = "rgb888",
+    [PBL_DISPLAY_FORMAT_XRGB8888] = "xrgb8888",
+  };
+
+  return ((size_t)format < PBL_ARRAY_SIZE(names)) ? names[format] : "?";
+}
+
+uint32_t pbl_display_format_pitch(enum pbl_display_format format, uint16_t width) {
+  uint32_t bits;
+
+  switch (format) {
+    case PBL_DISPLAY_FORMAT_MONO:
+      bits = 1U;
+      break;
+    case PBL_DISPLAY_FORMAT_L2:
+      bits = 2U;
+      break;
+    case PBL_DISPLAY_FORMAT_L4:
+    case PBL_DISPLAY_FORMAT_XRGB1111:
+      bits = 4U;
+      break;
+    case PBL_DISPLAY_FORMAT_RGB565:
+    case PBL_DISPLAY_FORMAT_RGB565_BE:
+      bits = 16U;
+      break;
+    case PBL_DISPLAY_FORMAT_RGB888:
+      bits = 24U;
+      break;
+    case PBL_DISPLAY_FORMAT_XRGB8888:
+      bits = 32U;
+      break;
+    default:
+      bits = 8U;
+      break;
+  }
+
+  return PBL_DIV_ROUND_UP(width * bits, 8U);
+}
+
+int pbl_display_set_palette(const struct pbl_display *disp, const uint32_t *colors, size_t count) {
+  if (!pbl_device_is_ready(&disp->dev)) {
+    return -ENODEV;
+  }
+
+  if (disp->props.format != PBL_DISPLAY_FORMAT_I8 || disp->ops->set_palette == nullptr) {
+    return -ENOTSUP;
+  }
+
+  if (count > 256U) {
+    return -EINVAL;
+  }
+
+  return disp->ops->set_palette(disp, colors, count);
 }
 
 int pbl_display_get_framebuffer(const struct pbl_display *disp, struct pbl_display_buffer *buf) {
@@ -216,7 +291,7 @@ int pbl_display_update(const struct pbl_display *disp, const struct pbl_display_
     return -ENODEV;
   }
 
-  if (y0 > y1 || y1 >= disp->props.height) {
+  if (y0 > y1 || y1 >= disp->props.height || y1 - y0 >= pbl_display_max_update_rows(disp)) {
     return -EINVAL;
   }
 
@@ -258,14 +333,33 @@ static void prv_sync_complete(int status, void *arg) {
 int pbl_display_update_sync(const struct pbl_display *disp, const struct pbl_display_buffer *buf,
                             uint16_t y0, uint16_t y1) {
   struct prv_sync sync;
-  int ret;
+  uint16_t rows;
+  int ret = 0;
+
+  if (!pbl_device_is_ready(&disp->dev)) {
+    return -ENODEV;
+  }
+
+  if (y0 > y1 || y1 >= disp->props.height) {
+    return -EINVAL;
+  }
+
+  rows = pbl_display_max_update_rows(disp);
 
   pbl_sem_init(&sync.done, 0, 1);
 
-  ret = pbl_display_update(disp, buf, y0, y1, prv_sync_complete, &sync);
-  if (ret == 0) {
-    (void)pbl_sem_take(&sync.done, PBL_FOREVER);
-    ret = sync.status;
+  // One band after the other, each up to the rows the display takes
+  for (uint32_t y = y0; y <= y1; y += rows) {
+    uint16_t band_y1 = (uint16_t)PBL_MIN(y + rows - 1U, (uint32_t)y1);
+
+    ret = pbl_display_update(disp, buf, (uint16_t)y, band_y1, prv_sync_complete, &sync);
+    if (ret == 0) {
+      (void)pbl_sem_take(&sync.done, PBL_FOREVER);
+      ret = sync.status;
+    }
+    if (ret != 0) {
+      break;
+    }
   }
 
   pbl_sem_deinit(&sync.done);

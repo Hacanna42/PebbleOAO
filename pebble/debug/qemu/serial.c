@@ -1,14 +1,15 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#ifdef CONFIG_ACCEL_SIM
-#include <pbl/drivers/imu/sim.h>
+#ifdef CONFIG_SENSOR_ACCEL_SIM
+#include <pbl/drivers/sensor/sim.h>
 #endif
 #ifdef CONFIG_CHARGER_SIM
-#include <pbl/drivers/charger/sim.h>
-#include <pbl/services/battery/battery_curve.h>
-#include <pbl/services/battery/battery_state.h>
-#ifdef CONFIG_QEMU
+#include <pbl/drivers/power/charger/sim.h>
+
+#include <pebble/services/battery/battery_curve.h>
+#include <pebble/services/battery/battery_state.h>
+#ifdef CONFIG_SOC_QEMU_PEBBLE
 #include <debug/qemu/settings.h>
 #endif
 #endif
@@ -22,12 +23,9 @@
 #include <pbl/board.h>
 #include <pbl/drivers/uart.h>
 #include <pbl/kernel/assert.h>
+#include <pbl/kernel/time.h>
 #include <pbl/kernel/work.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/activity/activity.h>
-#include <pbl/services/activity/activity_private.h>
-#include <pbl/services/clock.h>
-#include <pbl/services/hrm/hrm_manager.h>
 #include <pbl/util/byteorder.h>
 #include <pbl/util/math.h>
 #include <pbl/util/size.h>
@@ -36,6 +34,10 @@
 #include <debug/qemu/serial_private.h>
 #include <kernel/events.h>
 #include <kernel/pebble_tasks.h>
+#include <pebble/services/activity/activity.h>
+#include <pebble/services/activity/activity_private.h>
+#include <pebble/services/clock.h>
+#include <pebble/services/hrm/hrm_sim.h>
 #include <popups/timeline/peek.h>
 #include <process_management/app_manager.h>
 #include <shell/system_theme.h>
@@ -49,24 +51,25 @@ static void prv_uart_rx(const struct pbl_uart *uart, uint8_t byte, void *arg);
 // Our globals
 static QemuSerialGlobals s_qemu_state;
 
-#ifdef CONFIG_ACCEL_SIM
+#ifdef CONFIG_SENSOR_ACCEL_SIM
 // -----------------------------------------------------------------------------------------
 // Handle incoming Tap packet data (QemuProtocol_Tap)
 static void prv_tap_msg_callback(const uint8_t *data, uint32_t len) {
   QemuProtocolTapHeader *hdr = (QemuProtocolTapHeader *)data;
-  if (len != sizeof(*hdr) || hdr->axis > AXIS_Z) {
+  if (len != sizeof(*hdr) || hdr->axis > 2U) {
     PBL_LOG_ERR("Invalid packet");
     return;
   }
 
   PBL_LOG_DBG("Got tap msg: axis: %d, direction: %d", hdr->axis, hdr->direction);
-  const struct pbl_accel_event event = {
-    .type = PBL_ACCEL_EVENT_SHAKE,
-    .axis = (IMUCoordinateAxis)hdr->axis,
-    .direction = hdr->direction,
+  const struct pbl_sensor_event event = {
+    .type = PBL_SENSOR_EVENT_SHAKE,
+    .mod = (enum pbl_sensor_mod)(PBL_SENSOR_MOD_X + hdr->axis),
+    .direction = (int8_t)hdr->direction,
+    .timestamp_us = pbl_uptime_us(),
   };
 
-  pbl_accel_sim_report_event(ACCEL, &event);
+  pbl_accel_sim_report_event(SIM_ACCEL, &event);
 }
 
 // -----------------------------------------------------------------------------------------
@@ -83,7 +86,7 @@ static void prv_accel_msg_callback(const uint8_t *data, uint32_t len) {
   PBL_LOG_VERBOSE("Got accel msg from host: num samples: %d", hdr->num_samples);
 
   // Live senders stream as they sample, so the latest message replaces what is still queued
-  pbl_accel_sim_flush(ACCEL);
+  pbl_accel_sim_flush(SIM_ACCEL);
   for (size_t i = 0U; i < hdr->num_samples; i += PBL_ARRAY_SIZE(samples)) {
     size_t count = PBL_MIN(PBL_ARRAY_SIZE(samples), hdr->num_samples - i);
 
@@ -94,7 +97,7 @@ static void prv_accel_msg_callback(const uint8_t *data, uint32_t len) {
         .z = (int16_t)pbl_be16_to_cpu(hdr->samples[i + j].z),
       };
     }
-    (void)pbl_accel_sim_feed(ACCEL, samples, count);
+    (void)pbl_accel_sim_feed(SIM_ACCEL, samples, count);
   }
 
   QemuProtocolAccelResponseHeader resp = {
@@ -282,21 +285,8 @@ static void prv_heart_rate_msg_callback(const uint8_t *data, uint32_t len) {
   }
 
   PBL_LOG_DBG("Got heart rate msg: bpm: %d, quality: %d", hdr->bpm, hdr->quality);
-#if defined(CONFIG_HRM)
-  // The protocol carries a grade, -1 (off wrist) or 0 (worst) to 4 (excellent); map it to a
-  // representative algorithm confidence.
-  static const uint8_t s_confidence_for_grade[] = {20, 50, 70, 85, 95};
-  const bool off_wrist = (hdr->quality < 0);
-  HRMData hrm_data = {
-    .features = HRMFeature_BPM,
-    .off_wrist = off_wrist,
-    .hrm_bpm = hdr->bpm,
-    .hrm_confidence = off_wrist
-                          ? 0
-                          : s_confidence_for_grade[PBL_MIN(
-                                hdr->quality, (int8_t)PBL_ARRAY_SIZE(s_confidence_for_grade) - 1)],
-  };
-  hrm_manager_new_data_cb(&hrm_data);
+#if defined(CONFIG_SERVICE_HRM) && defined(CONFIG_HRM_BACKEND_SIM)
+  hrm_sim_set_heart_rate(hdr->bpm, hdr->quality);
 #else
   PBL_LOG_WRN("Heart rate injection unsupported on this board (no HRM)");
 #endif
@@ -315,7 +305,7 @@ static void prv_mic_msg_callback(const uint8_t *data, uint32_t len) {
 // List of incoming message handlers
 static const QemuMessageHandler s_qemu_endpoints[] = {
 // IMPORTANT: These must be in sorted order!!
-#ifdef CONFIG_ACCEL_SIM
+#ifdef CONFIG_SENSOR_ACCEL_SIM
   {QemuProtocol_Tap, prv_tap_msg_callback},
 #endif
   {QemuProtocol_BluetoothConnection, prv_bluetooth_connection_msg_callback},
@@ -323,7 +313,7 @@ static const QemuMessageHandler s_qemu_endpoints[] = {
 #ifdef CONFIG_CHARGER_SIM
   {QemuProtocol_Battery, prv_battery_msg_callback},
 #endif
-#ifdef CONFIG_ACCEL_SIM
+#ifdef CONFIG_SENSOR_ACCEL_SIM
   {QemuProtocol_Accel, prv_accel_msg_callback},
 #endif
   {QemuProtocol_TimeFormat, prv_time_format_msg_callback},
@@ -383,7 +373,7 @@ void qemu_serial_init(void) {
   (void)pbl_uart_configure(QEMU_UART, &cfg);
   (void)pbl_uart_rx_enable(QEMU_UART, prv_uart_rx, nullptr);
 
-#if defined(CONFIG_CHARGER_SIM) && defined(CONFIG_QEMU)
+#if defined(CONFIG_CHARGER_SIM) && defined(CONFIG_SOC_QEMU_PEBBLE)
   bool plugged = qemu_setting_get(QemuSetting_DefaultPluggedIn) != 0;
 
   pbl_charger_sim_set(

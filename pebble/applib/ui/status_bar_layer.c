@@ -4,7 +4,6 @@
 #include "status_bar_layer.h"
 
 #include <pbl/kernel/assert.h>
-#include <pbl/services/clock.h>
 #include <pbl/util/math.h>
 #include <pbl/util/string.h>
 
@@ -18,6 +17,7 @@
 #include <applib/graphics/utf8.h>
 #include <applib/ui/window_stack.h>
 #include <kernel/ui/kernel_ui.h>
+#include <pebble/services/clock.h>
 #include <process_state/app_state/app_state.h>
 #include <shell/system_theme.h>
 #include <syscall/syscall.h>
@@ -73,6 +73,10 @@ static PBL_ALWAYS_INLINE StatusBarTextFormat prv_get_text_format(const StatusBar
   }
   const char *font_key;
   switch (size) {
+#if defined(CONFIG_RECOVERY_FW)
+    // PRF ships no Gothic 36 Bold, so "Huge" uses the "Bigger & Bolder" fonts there.
+    case StatusBarClockSizeHuge:
+#else
     case StatusBarClockSizeHuge:
       font_key = PBL_PLATFORM_SWITCH(platform,
                                      /*aplite*/ FONT_KEY_GOTHIC_28_BOLD,
@@ -83,6 +87,7 @@ static PBL_ALWAYS_INLINE StatusBarTextFormat prv_get_text_format(const StatusBar
                                      /*flint*/ FONT_KEY_GOTHIC_28_BOLD,
                                      /*gabbro*/ FONT_KEY_GOTHIC_36_BOLD);
       break;
+#endif
     case StatusBarClockSizeExtraLargeBold:
       font_key = PBL_PLATFORM_SWITCH(platform,
                                      /*aplite*/ FONT_KEY_GOTHIC_24_BOLD,

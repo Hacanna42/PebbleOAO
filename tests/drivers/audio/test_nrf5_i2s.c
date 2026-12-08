@@ -150,14 +150,20 @@ static const struct pbl_audio_nrf5_i2s s_i2s = {
   .dai = PBL_AUDIO_DAI_INIT(s_i2s, "i2s", nullptr, &pbl_audio_nrf5_i2s_ops),
   .base = (uintptr_t)s_regs,
   .sck = PBL_GPIO(&s_port.port, 1U, 0U),
+  .sck_psel = PBL_SOC_NRF_PSEL(0U, 1U),
   .lrck = PBL_GPIO(&s_port.port, 2U, 0U),
+  .lrck_psel = PBL_SOC_NRF_PSEL(0U, 2U),
   .mck = PBL_GPIO(&s_port.port, 3U, 0U),
+  .mck_psel = PBL_SOC_NRF_PSEL(0U, 3U),
   .sdout = PBL_GPIO(&s_port.port, PIN_SDOUT, 0U),
+  .sdout_psel = PBL_SOC_NRF_PSEL(0U, PIN_SDOUT),
   .sdin = PBL_GPIO(&s_port.port, PIN_SDIN, 0U),
+  .sdin_psel = PBL_SOC_NRF_PSEL(0U, PIN_SDIN),
   .state = &s_i2s_state,
 };
 PBL_AUDIO_CARD_DEFINE(s_card, "card", &s_i2s.dai, &s_codec, nullptr, PBL_AUDIO_FMT_I2S,
                       PBL_AUDIO_FMT_CODEC_MASTER);
+PBL_DEVICE_DEPENDS(s_card, &s_card.dev, &s_codec.dev);
 
 // Wired for playback only
 PBL_AUDIO_DAI_STATE_DEFINE(s_tx_i2s);
@@ -166,13 +172,19 @@ static const struct pbl_audio_nrf5_i2s s_tx_i2s = {
   .dai = PBL_AUDIO_DAI_INIT(s_tx_i2s, "tx_i2s", nullptr, &pbl_audio_nrf5_i2s_ops),
   .base = (uintptr_t)s_tx_regs,
   .sck = PBL_GPIO(&s_port.port, 1U, 0U),
+  .sck_psel = PBL_SOC_NRF_PSEL(0U, 1U),
   .lrck = PBL_GPIO(&s_port.port, 2U, 0U),
+  .lrck_psel = PBL_SOC_NRF_PSEL(0U, 2U),
   .mck = PBL_GPIO(&s_port.port, 3U, 0U),
+  .mck_psel = PBL_SOC_NRF_PSEL(0U, 3U),
   .sdout = PBL_GPIO(&s_port.port, PIN_SDOUT, 0U),
+  .sdout_psel = PBL_SOC_NRF_PSEL(0U, PIN_SDOUT),
+  .sdin_psel = PBL_SOC_NRF_PSEL_DISCONNECTED,
   .state = &s_tx_i2s_state,
 };
 PBL_AUDIO_CARD_DEFINE(s_tx_card, "tx_card", &s_tx_i2s.dai, &s_codec, nullptr, PBL_AUDIO_FMT_I2S,
                       PBL_AUDIO_FMT_CODEC_MASTER);
+PBL_DEVICE_DEPENDS(s_tx_card, &s_tx_card.dev, &s_codec.dev);
 
 static void *s_rings[PBL_AUDIO_DIRS];
 

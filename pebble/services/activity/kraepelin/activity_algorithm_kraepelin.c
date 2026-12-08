@@ -9,18 +9,10 @@
 #include <pbl/kernel/fatal.h>
 #include <pbl/kernel/malloc.h>
 #include <pbl/kernel/time.h>
+#include <pbl/kernel/timezone.h>
 #include <pbl/kernel/work.h>
 #include <pbl/kraepelin/kraepelin.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/activity/activity_algorithm.h>
-#include <pbl/services/activity/activity_private.h>
-#include <pbl/services/activity/kraepelin/activity_algorithm_kraepelin.h>
-#include <pbl/services/battery/battery_state.h>
-#include <pbl/services/data_logging/data_logging_service.h>
-#include <pbl/services/hrm/hrm_manager_private.h>
-#include <pbl/services/light.h>
-#include <pbl/services/light_level.h>
-#include <pbl/services/time.h>
 #include <pbl/settings/settings.h>
 #include <pbl/task_wdt/task_wdt.h>
 #include <pbl/util/base64.h>
@@ -32,6 +24,15 @@
 
 #include <applib/accel_service.h>
 #include <applib/data_logging.h>
+#include <pebble/services/activity/activity_algorithm.h>
+#include <pebble/services/activity/activity_private.h>
+#include <pebble/services/activity/kraepelin/activity_algorithm_kraepelin.h>
+#include <pebble/services/battery/battery_state.h>
+#include <pebble/services/data_logging/data_logging_service.h>
+#include <pebble/services/hrm/hrm_manager_private.h>
+#include <pebble/services/light.h>
+#include <pebble/services/light_level.h>
+#include <pebble/services/time.h>
 
 PBL_LOG_MODULE_DECLARE(service_activity, CONFIG_SERVICE_ACTIVITY_LOG_LEVEL);
 
@@ -46,7 +47,7 @@ PBL_LOG_MODULE_DECLARE(service_activity, CONFIG_SERVICE_ACTIVITY_LOG_LEVEL);
   (PBL_MAX(ALG_MINUTES_PER_DLS_RECORD, ALG_MINUTES_PER_FILE_RECORD) + \
    PBL_KRAEPELIN_MAX_UNCERTAIN_SLEEP_M + 1)
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 // A walk or run must be this long before it turns the HRM on, to save battery
 #define ALG_ACTIVITY_HRM_MIN_LEN_S (3 * PBL_SEC_PER_MIN)
 
@@ -67,7 +68,7 @@ typedef struct {
   struct pbl_kraepelin *k_state; // Pointer to Kraepelin state variables
   struct pbl_vanhees *vh_state;  // Pointer to van Hees state variables
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   // HR subscriptions held by the walk and run in progress
   HRMSessionRef walk_hrm_session;
   HRMSessionRef run_hrm_session;
@@ -158,7 +159,7 @@ static uint32_t prv_minute_file_get_settings_key(time_t utc) {
   return utc / seconds_per_key;
 }
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 // ----------------------------------------------------------------------------------------------
 static void prv_hrm_subscription_cb(PebbleHRMEvent *hrm_event, void *context) {
   // The algorithm doesn't care about these events. It only subscribed so the activity service
@@ -208,7 +209,7 @@ static bool prv_update_step_activity_hrm(enum pbl_kraepelin_activity activity,
 // Make the HR subscriptions follow the walk and run in progress. Must be called whenever the
 // algorithm may have started or ended one.
 static void prv_update_activity_hrm(void) {
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   const bool walk_changed =
       prv_update_step_activity_hrm(PBL_KRAEPELIN_ACTIVITY_WALK, &s_alg_state->walk_hrm_session);
   const bool run_changed =
@@ -492,7 +493,7 @@ exit:
 
 // -------------------------------------------------------------------------------------
 static void prv_init_minute_record(AlgMinuteRecordHdr *hdr, time_t utc_sec, bool for_file) {
-  time_t local_time = time_utc_to_local(utc_sec);
+  time_t local_time = pbl_tz_utc_to_local(utc_sec);
   int16_t local_time_offset_15_min = (local_time - utc_sec) / (15 * PBL_SEC_PER_MIN);
 
   *hdr = (AlgMinuteRecordHdr){
@@ -955,7 +956,7 @@ bool activity_algorithm_deinit(void) {
   PBL_ASSERTN(s_alg_state->k_state);
 
   pbl_mutex_deinit(&s_alg_state->mutex);
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   // Anything left subscribed would pin the sensor on
   if (s_alg_state->walk_hrm_session != HRM_INVALID_SESSION_REF) {
     sys_hrm_manager_unsubscribe(s_alg_state->walk_hrm_session);
@@ -1181,7 +1182,7 @@ void activity_algorithm_enable_activity_tracking(bool enable) {
     return;
   }
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   s_alg_state->activity_hrm_paused = false;
 #endif
   pbl_kraepelin_enable_activity_tracking(s_alg_state->k_state, enable,
@@ -1198,7 +1199,7 @@ bool activity_algorithm_activity_hrm_is_active(void) {
   if (!prv_lock()) {
     return false;
   }
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   const bool rv = (s_alg_state->walk_hrm_session != HRM_INVALID_SESSION_REF) ||
                   (s_alg_state->run_hrm_session != HRM_INVALID_SESSION_REF);
 #else
@@ -1215,7 +1216,7 @@ void activity_algorithm_activity_hrm_set_paused(bool paused) {
   if (!prv_lock()) {
     return;
   }
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   // The subscriptions stay alive either way, so resuming is immediate. Keep the expiry bound.
   s_alg_state->activity_hrm_paused = paused;
   if (s_alg_state->walk_hrm_session != HRM_INVALID_SESSION_REF) {

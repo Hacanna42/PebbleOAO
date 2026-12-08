@@ -4,8 +4,6 @@
 #include <errno.h>
 
 #include <pbl/kernel/heap.h>
-#include <pbl/services/blob_db/app_db.h>
-#include <pbl/services/vibe_pattern.h>
 
 #include <applib/app_comm.h>
 #include <applib/graphics/framebuffer.h>
@@ -14,6 +12,8 @@
 #include <clar.h>
 #include <fff.h>
 #include <kernel/util/segment.h>
+#include <pebble/services/blob_db/app_db.h>
+#include <pebble/services/vibe_pattern.h>
 #include <popups/crashed_ui.h>
 #include <process_management/app_install_manager.h>
 #include <process_management/app_manager.h>
@@ -119,8 +119,6 @@ char __APP_RAM__[1024 * 128];
 char __APP_RAM_end__;
 char __WORKER_RAM__[1024 * 12];
 char __WORKER_RAM_end__;
-
-const void *const g_pbl_system_tbl[] = {nullptr};
 
 MemorySegment prv_get_app_ram_segment(void) {
   return (MemorySegment){__APP_RAM__, &__APP_RAM__[1024 * 128]};
@@ -355,7 +353,7 @@ void test_app_manager__initialize(void) {
   s_last_to_app_event = (PebbleEvent){};
   RESET_FAKE(watchface_launch_default);
 
-  stub_control_reg(0x1); // Just leave everything as unprivileged
+  stub_thread_unprivileged(true);
 }
 
 void test_app_manager__start_first(void) {
@@ -422,7 +420,7 @@ void test_app_manager__start_third_party_and_force_close_back_to_first(void) {
 
   // Make the app get stuck in a syscall. This will indicate that the app is running
   // privileged.
-  stub_control_reg(0x0);
+  stub_thread_unprivileged(false);
 
   // Try to close the app.
   app_manager_close_current_app(true /* gracefully */);
@@ -438,7 +436,7 @@ void test_app_manager__start_third_party_and_force_close_back_to_first(void) {
 
   // The trap has been set and eventually the syscall trap finds a good place to kill
   // the app.
-  stub_control_reg(0x1);
+  stub_thread_unprivileged(true);
   app_manager_close_current_app(false /* gracefully */);
 
   // The app should have exited to the root app.
@@ -451,7 +449,7 @@ void test_app_manager__requested_forced_close_launches_the_requested_app(void) {
   s_last_to_app_event = (PebbleEvent){};
 
   // The app is inside a syscall, so it can't be stopped straight away
-  stub_control_reg(0x0);
+  stub_thread_unprivileged(false);
   app_manager_launch_new_app(&(AppLaunchConfig){
     .md = &s_launch_app.common,
     .forcefully = true,
@@ -473,7 +471,7 @@ void test_app_manager__requested_forced_close_launches_the_requested_app(void) {
 void test_app_manager__second_launch_keeps_a_pending_request(void) {
   test_app_manager__start_third_party();
 
-  stub_control_reg(0x0);
+  stub_thread_unprivileged(false);
   app_manager_launch_new_app(&(AppLaunchConfig){
     .md = &s_launch_app.common,
     .forcefully = true,

@@ -6,10 +6,10 @@
 #include <pbl/drivers/flash.h>
 #include <pbl/kernel/malloc.h>
 #include <pbl/pp/session.h>
-#include <pbl/services/put_bytes/put_bytes.h>
-#include <pbl/services/put_bytes/put_bytes_storage_raw.h>
 #include <pbl/util/math.h>
 
+#include <pebble/services/put_bytes/put_bytes.h>
+#include <pebble/services/put_bytes/put_bytes_storage_raw.h>
 #include <resource/resource_storage_flash.h>
 #include <system/firmware_storage.h>
 
@@ -27,7 +27,7 @@ typedef struct MemoryLayout {
 
 static const MemoryLayout *prv_get_layout_for_type(PutBytesObjectType object_type) {
   static const MemoryLayout layouts[] = {
-#ifndef CONFIG_PBLBOOT
+#ifndef CONFIG_BOOT_PBLBOOT
     {PART_FIRMWARE_DEST_OFFSET, PART_FIRMWARE_DEST_OFFSET + PART_FIRMWARE_DEST_SIZE,
      sizeof(FirmwareDescription)},
     {PART_FIRMWARE_DEST_OFFSET, PART_FIRMWARE_DEST_OFFSET + PART_FIRMWARE_DEST_SIZE,

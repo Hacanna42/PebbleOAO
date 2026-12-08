@@ -4,7 +4,6 @@
 #include <pbl/kernel/assert.h>
 #include <pbl/kernel/compiler.h>
 #include <pbl/kernel/mpu.h>
-#include <pbl/services/touch/touch.h>
 
 #include <applib/app_message/app_message_internal.h>
 #include <applib/event_service_client.h>
@@ -22,6 +21,7 @@
 #include <applib/ui/recognizer/touch_nav.h>
 #include <applib/ui/window_stack.h>
 #include <kernel/util/segment.h>
+#include <pebble/services/touch/touch.h>
 #include <process_management/app_install_types.h>
 #include <process_management/app_manager.h>
 #include <process_management/process_loader.h>
@@ -635,5 +635,5 @@ static int prv_cmd_heap_app(const struct pbl_shell *sh, size_t argc, char **argv
   return 0;
 }
 
-PBL_SHELL_SUBCMD_ADD(sub_sys_heap, app, nullptr, "Dump the app heap", prv_cmd_heap_app, 0, 0);
+PBL_SHELL_SUBCMD_ADD(sub_app, heap, nullptr, "Dump the app heap", prv_cmd_heap_app, 0, 0);
 #endif

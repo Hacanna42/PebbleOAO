@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-#include <pbl/drivers/mcu.h>
+#include <pbl/drivers/socinfo.h>
 #include <pbl/i18n/i18n.h>
 #include <pbl/kernel/compiler.h>
 #include <pbl/logging/logging.h>
@@ -11,23 +11,24 @@
 #include <pbl/pp/protocol.h>
 #include <pbl/pp/send.h>
 #include <pbl/pp/session.h>
-#include <pbl/services/activity/insights_settings.h>
+
+#include <pebble/boot/version.h>
+#include <pebble/services/activity/insights_settings.h>
 #ifdef CONFIG_SERVICE_BLOB_DB
-#include <pbl/services/blob_db/faithful.h>
+#include <pebble/services/blob_db/faithful.h>
 #endif
-#include <pbl/services/bluetooth/local_id.h>
-#include <pbl/services/notifications/notification_image.h>
 #include <pbl/util/byteorder.h>
 #include <pbl/util/string.h>
 
 #include <applib/platform.h>
 #include <mfg/mfg_info.h>
 #include <mfg/mfg_serials.h>
+#include <pebble/services/bluetooth/local_id.h>
+#include <pebble/services/notifications/notification_image.h>
 #include <process_management/pebble_process_md.h>
 #include <resource/resource.h>
 #include <resource/system_resource.h>
 #include <shell/system_app_ids.auto.h>
-#include <system/bootbits.h>
 #include <system/version.h>
 
 #ifdef CONFIG_SHELL
@@ -94,9 +95,13 @@ static void resource_version_to_network_endian(ResourceVersion *resources_versio
 }
 
 static void prv_send_watch_versions(struct pbl_pp_session *session) {
+  uint32_t boot_version = 0U;
+
+  (void)boot_version_get(&boot_version);
+
   struct VersionsMessage versions_msg = {
     .command = VERSION_RESPONSE,
-    .boot_version = pbl_cpu_to_be32(boot_version_read()),
+    .boot_version = pbl_cpu_to_be32(boot_version),
   };
 
   static_assert(sizeof(struct VersionsMessage) >=
@@ -150,8 +155,10 @@ static void prv_send_watch_versions(struct pbl_pp_session *session) {
   versions_msg.capabilities.smooth_fw_install_progress_support = 1;
   versions_msg.capabilities.custom_vibe_pattern_support = 1;
   versions_msg.capabilities.blob_db_version_support = 1;
+#ifdef CONFIG_SERVICE_WEATHER
   versions_msg.capabilities.weather_db_v4_support = 1;
   versions_msg.capabilities.weather_db_sized_records_support = 1;
+#endif
   versions_msg.capabilities.unknown_attributes_support = 1;
   versions_msg.capabilities.notification_image_support = NOTIFICATION_IMAGE_SUPPORTED;
   versions_msg.capabilities.notification_window_state_support = 1;
@@ -257,18 +264,24 @@ static int prv_cmd_version(const struct pbl_shell *sh, size_t argc, char **argv)
   char hw_version[MFG_HW_VERSION_SIZE + 1];
   mfg_info_get_hw_version(hw_version, sizeof(hw_version));
 
+#if defined(CONFIG_SOCINFO)
   uint8_t mcu_serial[32];
-  size_t mcu_serial_size = sizeof(mcu_serial);
-  int err = mcu_get_serial(mcu_serial, &mcu_serial_size);
+  int err = pbl_socinfo_get_unique_id(SOCINFO, mcu_serial, sizeof(mcu_serial));
   if (err != 0) {
     pbl_shell_print(sh, "MCU Serial: N/A (%d)", err);
   } else {
     char serial_str[sizeof(mcu_serial) * 2 + 1];
-    byte_stream_to_hex_string(serial_str, sizeof(serial_str), mcu_serial, mcu_serial_size, false);
+    byte_stream_to_hex_string(serial_str, sizeof(serial_str), mcu_serial,
+                              pbl_socinfo_get_unique_id_size(SOCINFO), false);
     pbl_shell_print(sh, "MCU Serial: %s", serial_str);
   }
+#else
+  pbl_shell_print(sh, "MCU Serial: N/A");
+#endif
 
-  pbl_shell_print(sh, "Boot:0x%08" PRIx32, boot_version_read());
+  uint32_t boot_version = 0U;
+  (void)boot_version_get(&boot_version);
+  pbl_shell_print(sh, "Boot:0x%08" PRIx32, boot_version);
   pbl_shell_print(sh, "HW:%s", hw_version);
   pbl_shell_print(sh, "SN:%s", serial_number);
 

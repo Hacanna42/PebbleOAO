@@ -11,6 +11,9 @@ which classes the driver implements and where each macro argument comes from.
 Classes are the software model and live in *.class.yaml files, unknown to the tree and the bindings.
 Instance files only include class headers, so drivers do not need to know each other.
 
+The devices each instance needs first are listed in devicetree/deps.c, the one file that includes
+the driver headers of their classes, so that a class may keep its object opaque to its users.
+
 A labelled node is reached from other code as dt_<label>, of the type of its class, declared in
 devicetree/devices.h.
 
@@ -64,10 +67,12 @@ CLASS_KEYS = {
     "class",
     "type",
     "include",
+    "driver-include",
     "provides",
     "absent",
     "device",
     "roles",
+    "needs",
     "entries",
 }
 ENTRY_KEYS = {"property", "define", "args", "config"}
@@ -82,6 +87,7 @@ ARG_KINDS = {
     "prop",
     "strings",
     "irq",
+    "irqs",
     "clock",
     "assigned-clocks",
     "dma",
@@ -127,6 +133,9 @@ ARG_OPTIONS = {
     "values",
     "cells",
     "variadic",
+    "used",
+    "slots",
+    "compact",
 }
 # What other kinds of argument refer to, when not themselves
 PROVIDED_KINDS = {"supply": "regulator", "memory": "ram"}
@@ -284,6 +293,7 @@ class Spec:
             (bool(arg.get("optional")) and absent_value(self.absent, arg) is None)
             or "list" in arg
             or ("prop" in arg and "item" in arg)
+            or ("irqs" in arg and "item" not in arg)
             for arg in self.args
         ]
         if any(trailing[i] and not all(trailing[i:]) for i in range(len(trailing))):
@@ -373,6 +383,9 @@ def load_class(path, data):
             raise error(f"role '{role}': not a lowercase C identifier")
         if config is not None and not isinstance(config, str):
             raise error(f"role '{role}': {config!r} is not a Kconfig symbol")
+    needs = data.get("needs", [])
+    if not isinstance(needs, list) or not all(isinstance(r, str) for r in needs):
+        raise error("needs: not a list of roles")
     entries = data.get("entries", [])
     if not isinstance(entries, list):
         raise error("entries: not a list")
@@ -616,10 +629,13 @@ class Output:
 
 
 class Generator:
-    def __init__(self, tree, specs, config):
+    def __init__(self, tree, specs, config, roles=None, chosen=None):
         self.tree = tree
         self.specs = as_spec_lists(specs)
         self.config = config
+        # The class of each role, and the device the board gives it
+        self.roles = roles or {}
+        self.chosen = chosen or {}
         self.absent = {
             kind: value
             for found in self.specs.values()
@@ -633,9 +649,15 @@ class Generator:
         self.symbols = {}
         # While an instance is generated: its node, and what it needs first
         self.instance = None
+        self.instance_sym = None
         self.deps = []
         self.parents = []
         self.needs = {}
+        # Instances of classes needing roles, completed once every device is known
+        self.role_needs = []
+        # The dependency lists of devicetree/deps.c, and the headers they need
+        self.dep_lists = []
+        self.dep_includes = set()
         self.unbound = []
         # Nodes a driver reads as data, as the OTP cells of a flash
         self.consumed = set()
@@ -729,7 +751,40 @@ class Generator:
                     self._instantiate(dev, spec)
                 else:
                     self._declare_device(dev, spec)
+        self._need_roles()
         self._check_cycles()
+
+    def _depends(self, out, symbol, own, deps, parents):
+        self.needs[own] = [*deps, *parents]
+        if deps:
+            out.body.append(f"PBL_DEVICE_DEPENDS_LIST({symbol}, {own});")
+            self.dep_lists.append(
+                f"PBL_DEVICE_DEPS_DEFINE({', '.join([symbol, *deps])});"
+            )
+
+    def _need_roles(self):
+        """The devices of the roles a class needs, given by the board, come up before each of
+        its instances. A role without a device, or whose device has no driver, adds none."""
+        for out, symbol, own, deps, parents, roles in self.role_needs:
+            for role in roles:
+                device = self._role_device(role)
+                if device is not None and device != own and device not in deps:
+                    deps.append(device)
+                    cls = self.roles[role][0]
+                    self.dep_includes.add(cls.get("driver-include", cls["include"]))
+            self._depends(out, symbol, own, deps, parents)
+
+    def _role_device(self, role):
+        if role not in self.roles:
+            raise DtError(f"unknown role '{role}', not one of {sorted(self.roles)}")
+        cls, needed_by = self.roles[role]
+        label = self.chosen.get(role)
+        if not isinstance(label, str) or (
+            needed_by is not None and needed_by not in self.config
+        ):
+            return None
+        symbol = self.labelled.get(label, {}).get(cls["class"])
+        return device_pointer(cls, symbol) if symbol is not None else None
 
     def _check_cycles(self):
         done, path = set(), []
@@ -817,19 +872,23 @@ class Generator:
         for symbol in self._class_symbols(dev, spec).values():
             self._define(symbol, dev.node)
         self.instance, self.deps, self.parents = dev.node, [], []
+        self.instance_sym = first
         args = [first, *self._args(dev, spec.args)]
         entries = self._entries(dev, spec)
-        self.instance = None
+        self.instance, self.instance_sym = None, None
         self.out.body.append(f"{spec.define}({', '.join(args)});")
         self.out.body += entries
         for name, symbol in self._class_symbols(dev, spec).items():
             own = device_pointer(spec.class_info[name], symbol)
             if own is None:
                 continue
-            self.needs[own] = [*self.deps, *self.parents]
-            if self.deps:
-                deps = ", ".join([symbol, own, *self.deps])
-                self.out.body.append(f"PBL_DEVICE_DEPENDS({deps});")
+            roles = spec.class_info[name].get("needs", [])
+            if roles:
+                self.role_needs.append(
+                    (self.out, symbol, own, [*self.deps], [*self.parents], roles)
+                )
+                continue
+            self._depends(self.out, symbol, own, self.deps, self.parents)
         if dev.label or spec.singleton:
             self._declare_device(dev, spec)
 
@@ -928,7 +987,7 @@ class Generator:
             self.deps.append(device)
             # An unlabelled provider is declared only for this
             self._declare(cls, symbol)
-            self.out.includes.update((cls["include"], "devicetree/devices.h"))
+            self.dep_includes.add(cls.get("driver-include", cls["include"]))
 
     def _provided(self, consumer, node, kind, cells, parent=False):
         dev = self._provider(consumer, node, kind)
@@ -940,6 +999,13 @@ class Generator:
 
         def field(match):
             key = match.group(1)
+            if key.startswith("prop:"):
+                prop = key[len("prop:") :]
+                if not node.has(prop):
+                    raise consumer.error(
+                        f"'{kind}' from {node.path}, which has no '{prop}'"
+                    )
+                return str(node.u32(prop))
             if key == "sym":
                 if symbol is None:
                     raise consumer.error(
@@ -951,7 +1017,7 @@ class Generator:
                 raise consumer.error(f"'{kind}' from {node.path} lacks cell {key}")
             return str(cells[int(key)])
 
-        return re.sub(r"\{(sym|\d+)\}", field, template)
+        return re.sub(r"\{(sym|\d+|prop:[^}]+)\}", field, template)
 
     def _phandles(self, dev, prop, cells_prop, empty=False):
         """The entries of a phandle list. With empty, a 0 phandle is an entry left empty."""
@@ -981,14 +1047,13 @@ class Generator:
             raise dev.error(f"no '{key}' in '{names_prop}'")
         return names.index(key)
 
-    def _interrupt(self, dev, key, kind):
-        index = self._index(dev, key, "interrupt-names")
+    def _interrupt_entries(self, dev):
+        """The parent and specifier of each interrupt, None for an empty entry of
+        interrupts-extended."""
         if dev.node.has("interrupts-extended"):
-            entries = self._phandles(dev, "interrupts-extended", "#interrupt-cells")
-            if index >= len(entries):
-                raise dev.error(f"no interrupt {index}")
-            target, cells = entries[index]
-            return self._provided(dev, target, kind, cells)
+            return self._phandles(
+                dev, "interrupts-extended", "#interrupt-cells", empty=True
+            )
         node = dev.node
         while node is not None and not node.has("interrupt-parent"):
             node = node.parent
@@ -997,11 +1062,111 @@ class Generator:
         parent = self.tree.phandle(node.u32("interrupt-parent"), dev.node.path)
         count = parent.u32("#interrupt-cells")
         cells = dev.node.u32s("interrupts")
-        entry = cells[index * count : (index + 1) * count]
-        if len(entry) != count:
+        if count == 0 or len(cells) % count:
+            raise dev.error(f"'interrupts' is not entries of {count} cells")
+        return [
+            map_specifier(self.tree, parent, cells[i : i + count], "interrupt")
+            for i in range(0, len(cells), count)
+        ]
+
+    def _interrupt_parent(self, node):
+        """The interrupt parent of a node, its own or that of the nearest ancestor with one."""
+        while node is not None and not node.has("interrupt-parent"):
+            node = node.parent
+        if node is None:
+            return None
+        return self.tree.phandle(node.u32("interrupt-parent"), node.path)
+
+    def _used_lines(self, dev):
+        """The lines of an interrupt controller that enabled nodes use: as their interrupt, or
+        as an interrupt or GPIO of a controller passing its lines on unchanged, one without
+        interrupts of its own whose interrupt parent this one is, as a GPIO port its EXTI."""
+        through = [
+            n
+            for n in self.tree.nodes()
+            if n.has("interrupt-controller")
+            and not (n.has("interrupts") or n.has("interrupts-extended"))
+            and self._interrupt_parent(n) is dev.node
+        ]
+        targets = [dev.node, *through]
+        used = set()
+        for n in self.tree.nodes():
+            if not enabled(n):
+                continue
+            entries = []
+            if n.has("interrupts") or n.has("interrupts-extended"):
+                entries += self._interrupt_entries(Device(n, []))
+            for prop in n.props:
+                if prop == "gpios" or prop.endswith("-gpios"):
+                    entries += self._phandles(
+                        Device(n, []), prop, "#gpio-cells", empty=True
+                    )
+            used.update(
+                entry[1][0]
+                for entry in entries
+                if entry is not None
+                and entry[1]
+                and any(entry[0] is t for t in targets)
+            )
+        return used
+
+    def _interrupt(self, dev, key, kind):
+        index = self._index(dev, key, "interrupt-names")
+        entries = self._interrupt_entries(dev)
+        if index >= len(entries) or entries[index] is None:
             raise dev.error(f"no interrupt {index}")
-        parent, entry = map_specifier(self.tree, parent, entry, "interrupt")
-        return self._provided(dev, parent, kind, entry)
+        target, cells = entries[index]
+        return self._provided(dev, target, kind, cells)
+
+    def _interrupts(self, dev, arg):
+        """Every interrupt, in order, the empty entries of interrupts-extended as the default.
+        With an item, one per distinct interrupt instead, with the mask of the entries it serves,
+        as the lines of a controller that share an interrupt of its parent."""
+        kind = arg.get("as", "irq")
+        values = [
+            None if entry is None else self._provided(dev, entry[0], kind, entry[1])
+            for entry in self._interrupt_entries(dev)
+        ]
+        if arg.get("used"):
+            # Only the interrupts of the lines enabled nodes use, the others left empty
+            used = self._used_lines(dev)
+            values = [value if i in used else None for i, value in enumerate(values)]
+        if arg.get("compact"):
+            # Only the interrupts of the lines that have one, as the state of a controller
+            # for those lines alone
+            return ", ".join(value for value in values if value is not None)
+        if arg.get("slots"):
+            # The rank of each line among those with an interrupt, the default for the others
+            if "default" not in arg:
+                raise dev.error(f"{arg}: 'slots' needs 'default'")
+            ranks = iter(range(len(values)))
+            return ", ".join(
+                c_value(arg["default"]) if value is None else str(next(ranks))
+                for value in values
+            )
+        if "item" not in arg:
+            if None in values and "default" not in arg:
+                raise dev.error(f"{arg}: an empty interrupt needs 'default'")
+            empty = ", ".join(c_value(item) for item in as_list(arg.get("default")))
+            return ", ".join(empty if value is None else value for value in values)
+        served = {}
+        for index, value in enumerate(values):
+            if value is not None:
+                served.setdefault(value, []).append(index)
+        words = (len(values) + 31) // 32
+        items = []
+        for value, indexes in served.items():
+            mask = [0] * words
+            for index in indexes:
+                mask[index // 32] |= 1 << (index % 32)
+            items.append(
+                arg["item"].format(
+                    sym=self.instance_sym,
+                    irq=value,
+                    mask=", ".join(f"{word:#x}" for word in mask),
+                )
+            )
+        return " ".join(items)
 
     def _translate(self, dev, address):
         """A reg address as the CPU sees it, through the ranges of the buses above."""
@@ -1274,14 +1439,17 @@ class Generator:
                 return None
         if "child" in arg:
             # A property of the device on this bus, as the clock of the memory a controller drives,
-            # or of a child node by name, or by a path of names, as the timing of a panel
+            # or of a child node by name, or by a path of names, as the timing of a panel. The
+            # registers of a disabled child are there all the same, as those of a port of a pin
+            # controller no GPIO uses
             child = arg["child"]
+            registers = kind in ("reg", "size")
             for step in child.split("/") if isinstance(child, str) else [child]:
                 node = next(
                     (
                         c
                         for c in node.children
-                        if enabled(c)
+                        if (registers or enabled(c))
                         and (
                             step in (c.name, c.basename)
                             if isinstance(step, str)
@@ -1364,6 +1532,10 @@ class Generator:
             if not (node.has("interrupts") or node.has("interrupts-extended")):
                 return None
             return self._interrupt(src, key, arg.get("as", "irq"))
+        if kind == "irqs":
+            if not (node.has("interrupts") or node.has("interrupts-extended")):
+                return None
+            return self._interrupts(src, arg)
         if kind == "clock":
             if not node.has("clocks"):
                 return None
@@ -1376,6 +1548,9 @@ class Generator:
             if index >= len(entries):
                 raise src.error(f"no clock {index}")
             target, cells = entries[index]
+            # A clock another image controls, as on a core that leaves the clocks to another
+            if target.status == "reserved" and self._may_lack(arg):
+                return None
             return self._provided(src, target, "clock", cells)
         if kind == "assigned-clocks":
             return (
@@ -1464,13 +1639,17 @@ class Generator:
             target, cells = entries[index]
             return self._provided(src, target, "io-channel", cells)
         if kind == "nvmem-cell":
-            if not node.has("nvmem-cells"):
+            if key is True:
+                # A cell of the node's own, reached with 'child', as the unique ID of an eFuse
+                cell = node
+            elif not node.has("nvmem-cells"):
                 return None
-            index = self._index(src, key, "nvmem-cell-names")
-            phandles = node.u32s("nvmem-cells")
-            if index >= len(phandles):
-                raise src.error(f"no nvmem cell {index}")
-            cell = self.tree.phandle(phandles[index], f"{node.path}: 'nvmem-cells'")
+            else:
+                index = self._index(src, key, "nvmem-cell-names")
+                phandles = node.u32s("nvmem-cells")
+                if index >= len(phandles):
+                    raise src.error(f"no nvmem cell {index}")
+                cell = self.tree.phandle(phandles[index], f"{node.path}: 'nvmem-cells'")
             cells = cell.u32s("reg") if cell.has("reg") else []
             if len(cells) != 2:
                 raise src.error(f"{cell.path}: 'reg' must be one offset and size")
@@ -1504,20 +1683,21 @@ class Generator:
                 return None
             # A 0 phandle is a line left unconnected, as a chip select without a GPIO
             entries = self._phandles(src, prop, "#gpio-cells", empty=True)
+            provided = arg.get("as", "gpio")
             if arg.get("all"):
                 return ", ".join(
-                    self._unconnected(src, prop)
+                    self._unconnected(src, prop, provided)
                     if entry is None
-                    else self._provided(src, entry[0], "gpio", entry[1])
+                    else self._provided(src, entry[0], provided, entry[1])
                     for entry in entries
                 )
             index = arg.get("index", 0)
             if index >= len(entries):
                 raise src.error(f"no entry {index} in '{prop}'")
             if entries[index] is None:
-                return self._unconnected(src, prop)
+                return self._unconnected(src, prop, provided)
             target, cells = entries[index]
-            return self._provided(src, target, "gpio", cells)
+            return self._provided(src, target, provided, cells)
         if kind == "pinctrl":
             if not node.has("pinctrl-names"):
                 return None
@@ -1527,12 +1707,12 @@ class Generator:
             return self._pinctrl(src, key)
         raise AssertionError(kind)
 
-    def _unconnected(self, src, prop):
-        if "gpio" not in self.absent:
+    def _unconnected(self, src, prop, kind):
+        if kind not in self.absent:
             raise src.error(
-                f"a 0 phandle in '{prop}', but no class has an absent 'gpio'"
+                f"a 0 phandle in '{prop}', but no class has an absent '{kind}'"
             )
-        return self.absent["gpio"]
+        return self.absent[kind]
 
     @staticmethod
     def _may_lack(arg):
@@ -1563,6 +1743,15 @@ class Generator:
             lines += ["", *out.body]
             result[name] = "\n".join(lines) + "\n"
         return result
+
+    def deps_source(self):
+        """devicetree/deps.c: the devices each instance needs first."""
+        includes = {"devicetree/devices.h", "pbl/device.h", *self.dep_includes}
+        lines = ["/* Generated from the board devicetree. */", ""]
+        lines += [f"#include <{include}>" for include in sorted(includes)]
+        if self.dep_lists:
+            lines += ["", *self.dep_lists]
+        return "\n".join(lines) + "\n"
 
     def header(self):
         includes = sorted({include for include, _, _ in self.declarations})
@@ -1772,7 +1961,10 @@ def _compatible_defines(tree, compatible, error):
         clocks = node.u32s("clocks")
         if len(clocks) < 2:
             raise error(f"{node.path} has a clock without a specifier")
-        defines[f"PBL_DT_CLK_{name}"] = f"{clocks[1]}U"
+        # A provider not enabled here, such as one another image controls (status "reserved"),
+        # leaves the clock to it
+        if enabled(tree.phandle(clocks[0], f"{node.path}: 'clocks'")):
+            defines[f"PBL_DT_CLK_{name}"] = f"{clocks[1]}U"
     if node.has("resets"):
         resets = node.u32s("resets")
         if len(resets) < 2:
@@ -1825,6 +2017,7 @@ def regs_header(tree, regs, config):
 
 
 ROLES_SOURCE = "devicetree/roles.c"
+DEPS_SOURCE = "devicetree/deps.c"
 ROLES_FILE = "roles.yml"
 
 
@@ -2213,6 +2406,7 @@ def configure(
         RESERVED_MEMORY_HEADER,
         REGS_HEADER,
         ROLES_SOURCE,
+        DEPS_SOURCE,
         *instance_files(specs),
     ]
     return str(dtb) if dtb else None, outputs, deps
@@ -2248,23 +2442,19 @@ def main():
         tree = fdt.load(args.dtb) if args.dtb else None
         specs = load_specs(args.srcdir, args.appdir)
         config = load_config(args.config)
-        generator = Generator(tree, specs, config)
-        generator.run()
         chosen = {}
         if args.roles:
             with open(args.roles) as f:
                 chosen = yaml.safe_load(f) or {}
+        role_classes = load_roles(load_classes(args.srcdir, args.appdir))
+        generator = Generator(tree, specs, config, role_classes, chosen)
+        generator.run()
         flash = chosen.get("flash")
         partitions = partitions_header(tree, flash if isinstance(flash, str) else None)
         idle_states = idle_states_header(tree)
         reserved_memory = reserved_memory_header(tree)
         regs = regs_header(tree, load_regs(args.srcdir, args.appdir), config)
-        roles = roles_source(
-            generator,
-            load_roles(load_classes(args.srcdir, args.appdir)),
-            chosen,
-            config,
-        )
+        roles = roles_source(generator, role_classes, chosen, config)
     except DtError as error:
         sys.exit(f"devicetree: {error}")
 
@@ -2275,6 +2465,7 @@ def main():
         RESERVED_MEMORY_HEADER: reserved_memory,
         REGS_HEADER: regs,
         ROLES_SOURCE: roles,
+        DEPS_SOURCE: generator.deps_source(),
         **generator.instances(),
     }
     for name, text in outputs.items():

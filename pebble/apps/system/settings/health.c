@@ -8,11 +8,11 @@
 
 #include <pbl/i18n/i18n.h>
 #include <pbl/kernel/fatal.h>
-#include <pbl/services/activity/activity.h>
 #include <pbl/util/size.h>
 
 #include <applib/app_malloc.h>
 #include <applib/ui/option_menu_window.h>
+#include <pebble/services/activity/activity.h>
 #include <process_state/app_state/app_state.h>
 #include <shell/prefs.h>
 
@@ -32,7 +32,7 @@ static const char *s_insights_style_labels[] = {
 };
 static_assert(PBL_ARRAY_SIZE(s_insights_style_labels) == ActivityInsightsStyleCount);
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 static const HRMonitoringInterval s_hrm_intervals[] = {
   HRMonitoringInterval_5Min,  HRMonitoringInterval_10Min,    HRMonitoringInterval_30Min,
   HRMonitoringInterval_1Hour, HRMonitoringInterval_Disabled,
@@ -80,7 +80,7 @@ enum SettingsHealthItem {
   SettingsHealthTrackingEnabled,
   SettingsHealthUnitDistance,
   SettingsHealthInsightsStyle,
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
   SettingsHealthHRMonitoringInterval,
   SettingsHealthHRActivityTracking,
   SettingsHealthSpO2Enabled,
@@ -111,7 +111,7 @@ static void prv_insights_style_menu_push(SettingsHealthData *data) {
                             s_insights_style_labels, data);
 }
 
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 // HRM Interval option menu
 /////////////////////////////
 
@@ -193,7 +193,7 @@ static void prv_draw_row_cb(SettingsCallbacks *context, GContext *ctx, const Lay
       subtitle = s_insights_style_labels[activity_prefs_get_insights_style()];
       break;
     }
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
     case SettingsHealthHRMonitoringInterval: {
       title = pbl_i18n_noop("HR Monitoring");
       HRMonitoringInterval interval = activity_prefs_get_hrm_measurement_interval();
@@ -259,7 +259,7 @@ static void prv_select_click_cb(SettingsCallbacks *context, uint16_t row) {
     case SettingsHealthInsightsStyle:
       prv_insights_style_menu_push((SettingsHealthData *)context);
       break;
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
     case SettingsHealthHRMonitoringInterval:
       prv_hrm_interval_menu_push((SettingsHealthData *)context);
       break;

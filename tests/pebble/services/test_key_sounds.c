@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "clar.h"
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 #include "pbl/settings/settings.h"
 
 #include "fake_settings.h"

@@ -62,7 +62,7 @@ use pebbleos::println;
 
 #[pebbleos::main]
 fn main() {
-    println!("Hello World! {}", pebbleos::kconfig::BOARD);
+    println!("Hello World! {}", pebbleos::kconfig::BOARD_TARGET);
 }
 ```
 
@@ -71,7 +71,7 @@ fn main() {
 configured, built and run as any other application:
 
 ```shell
-pbl configure --board qemu_emery samples/rust/hello_world
+pbl configure --board qemu_pebble/m33 samples/rust/hello_world
 pbl build
 pbl run
 ```

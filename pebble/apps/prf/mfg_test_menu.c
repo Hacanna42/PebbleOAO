@@ -6,7 +6,7 @@
 #include <applib/app.h>
 #include <applib/ui/ui.h>
 #include <apps/prf/mfg_accel.h>
-#ifdef CONFIG_MAG
+#ifdef CONFIG_SENSOR_MAG
 #include <apps/prf/mfg_mag.h>
 #endif
 #include <pbl/util/size.h>
@@ -51,7 +51,7 @@ static const MfgTestMenuEntry s_all_entries[] = {
 #endif
   {"Backlight", MfgTestId_Backlight, mfg_backlight_app_get_info, SF | FI},
   {"Accelerometer", MfgTestId_Accel, mfg_accel_app_get_info, SF | FI},
-#ifdef CONFIG_MAG
+#ifdef CONFIG_SENSOR_MAG
   {"Magnetometer", MfgTestId_Mag, mfg_mag_app_get_info, SF | FI},
 #endif
 #ifdef CONFIG_SPEAKER
@@ -64,7 +64,7 @@ static const MfgTestMenuEntry s_all_entries[] = {
 #endif
   {"ALS", MfgTestId_ALS, mfg_als_app_get_info, SF | FI},
   {"Vibration", MfgTestId_Vibration, mfg_vibration_app_get_info, SF | FI},
-#if defined(CONFIG_BOARD_OBELIX) && defined(CONFIG_MFG)
+#ifdef CONFIG_MFG_HRM_CTR_LEAKAGE
   {"HRM CTR/L", MfgTestId_HrmCtrLeakage, mfg_hrm_ctr_leakage_obelix_app_get_info, SF | FI},
 #endif
   {"Charge", MfgTestId_Charge, mfg_charge_app_get_info, SF | FI},

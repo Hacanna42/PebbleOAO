@@ -5,10 +5,10 @@
 
 #include <stdint.h>
 
-#include <pbl/drivers/flash.h>
+#include <pbl/drivers/flash/driver.h>
 #include <pbl/drivers/flash/nor.h>
 #include <pbl/drivers/regulator.h>
-#include <pbl/drivers/spi_mem.h>
+#include <pbl/drivers/spi/mem.h>
 #include <pbl/util/size.h>
 
 /**

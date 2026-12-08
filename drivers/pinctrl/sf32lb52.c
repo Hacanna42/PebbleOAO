@@ -4,7 +4,7 @@
 #include <errno.h>
 
 #include <pbl/devicetree.h>
-#include <pbl/drivers/gpio/sf32lb.h>
+#include <pbl/drivers/gpio.h>
 #include <pbl/drivers/pinctrl/sf32lb52.h>
 #include <pbl/kernel/mmio.h>
 #include <pbl/util/bits.h>
@@ -205,7 +205,7 @@ static int prv_output_low(uint32_t pin) {
     return -EINVAL;
   }
 
-  if (pbl_device_init(&dt_gpio1.dev) != 0) {
+  if (pbl_gpio_init(&gpio) != 0) {
     return -ENODEV;
   }
 
@@ -247,6 +247,7 @@ static int prv_init(const struct pbl_pinctrl_controller *ctrl) {
   return 0;
 }
 
+#ifdef CONFIG_PINCTRL_SHELL
 static int prv_get(const struct pbl_pinctrl_controller *ctrl, uint16_t pad, uint32_t *val) {
   const struct pbl_pinctrl_sf32lb52 *sf32 = prv_ctrl(ctrl);
 
@@ -260,6 +261,7 @@ static int prv_get(const struct pbl_pinctrl_controller *ctrl, uint16_t pad, uint
 
   return 0;
 }
+#endif
 
 int pbl_pinctrl_sf32lb52_modify(uint32_t pin, uint32_t mask) {
   return prv_configure_pin(&pbl_pinctrl_sf32lb52_hpsys_inst, pin, mask);
@@ -268,7 +270,9 @@ int pbl_pinctrl_sf32lb52_modify(uint32_t pin, uint32_t mask) {
 const struct pbl_pinctrl_controller_ops pbl_pinctrl_sf32lb52_ops = {
   .init = prv_init,
   .configure = prv_configure,
+#ifdef CONFIG_PINCTRL_SHELL
   .get = prv_get,
+#endif
 };
 
 #define PBL_PINCTRL_SF32LB52_DT_STATE(sym, ...)       \

@@ -1,18 +1,18 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include <pbl/services/battery/battery_charge_limit.h>
+#include <pebble/services/battery/battery_charge_limit.h>
 #include <stdint.h>
 
 #include <pbl/kernel/reboot.h>
 #include <pbl/kernel/work.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/battery/battery_monitor.h>
-#include <pbl/services/firmware_update.h>
 #include <pbl/util/ratio.h>
 #include <pbl/util/testing.h>
 
 #include <kernel/low_power.h>
+#include <pebble/services/battery/battery_monitor.h>
+#include <pebble/services/firmware_update.h>
 
 PBL_LOG_MODULE_DEFINE(service_battery, CONFIG_SERVICE_BATTERY_LOG_LEVEL);
 
@@ -172,7 +172,7 @@ void battery_monitor_handle_state_change_event(PreciseBatteryChargeState state) 
   //  Similarly, if the battery voltage has rebounded when the timer expires, the shutdown
   //    will not occur.
 
-#if defined(CONFIG_QEMU) && !defined(CONFIG_RECOVERY_FW)
+#if defined(CONFIG_SOC_QEMU_PEBBLE) && !defined(CONFIG_RECOVERY_FW)
   // QEMU has no real battery, so never enter LPM or standby — otherwise
   // `pebble emu-battery --percent 1` (and any low value) shuts the emulator
   // down or locks it into the low-power UI. PRF, which only tests run on the

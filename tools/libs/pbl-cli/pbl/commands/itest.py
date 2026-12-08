@@ -34,7 +34,7 @@ class ITest(PblCommand):
 
     def do_run(self, args, unknown):
         build = self.build_dir()
-        if build.config.CONFIG_QEMU and not args.no_build:
+        if build.config.CONFIG_SOC_QEMU_PEBBLE and not args.no_build:
             self.cmake_build(
                 build, "qemu_image_micro", "qemu_image_spi", msg="QEMU images failed"
             )
@@ -51,8 +51,8 @@ class ITest(PblCommand):
         lab_args = []
         if getattr(args, "lab", None):
             lab_args.append(f"--lab={args.lab}")
-        if getattr(args, "watch", None):
-            lab_args.append(f"--watch={args.watch}")
+        if getattr(args, "device", None):
+            lab_args.append(f"--lab-device={args.device}")
         return self.run_cmd(
             [
                 sys.executable,

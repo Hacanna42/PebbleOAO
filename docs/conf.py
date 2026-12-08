@@ -30,6 +30,7 @@ extensions = [
     "sphinxcontrib.images",
     "sphinxcontrib.mermaid",
     "matplotlib.sphinxext.plot_directive",
+    "pbl_tiles",
     "pbl_docs",
     "pbl_samples",
     "pbl_playground",
@@ -85,11 +86,11 @@ pbl_playground_prebuilt = os.path.exists(
 )
 pbl_playground = pbl_playground_prebuilt or "READTHEDOCS" not in os.environ
 
-# Boards the playground offers, with their label; the first one is the default
-pbl_playground_boards = {
-    "native_emery/wasm": "Pebble Time 2",
-    "native_gabbro/wasm": "Pebble Round 2",
-    "native_flint/wasm": "Pebble 2 Duo",
+# Platforms the playground offers, with their label; the first one is the default
+pbl_playground_platforms = {
+    "emery": "Pebble Time 2",
+    "gabbro": "Pebble Round 2",
+    "flint": "Pebble 2 Duo",
 }
 
 # Toctree entries only take URLs: placeholders for paths of the build

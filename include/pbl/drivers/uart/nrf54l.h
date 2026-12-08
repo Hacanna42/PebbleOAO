@@ -6,8 +6,9 @@
 #include <stdint.h>
 
 #include <pbl/drivers/gpio.h>
-#include <pbl/drivers/uart.h>
+#include <pbl/drivers/uart/driver.h>
 #include <pbl/kernel/irq.h>
+#include <pbl/soc/nrf/psel.h>
 
 /**
  * @defgroup drivers_uart_nrf54l nRF54L
@@ -24,7 +25,8 @@
  *
  * @code{.c}
  * PBL_UART_NRF54L_DEFINE(s_uart20, "uart20", 0x500c6000, PBL_SOC_IRQN_SERIAL20, 115200,
- *                        PBL_GPIO(&dt_gpio1, 4, 0), PBL_GPIO(&dt_gpio1, 5, 0));
+ *                        PBL_GPIO(&dt_gpio1, 4, 0), PBL_SOC_NRF_PSEL(1, 4),
+ *                        PBL_GPIO(&dt_gpio1, 5, 0), PBL_SOC_NRF_PSEL(1, 5));
  * @endcode
  * @{
  */
@@ -49,6 +51,10 @@ struct pbl_uart_nrf54l {
   struct pbl_gpio tx;
   /** RX pin. */
   struct pbl_gpio rx;
+  /** TX pin select value. */
+  uint32_t tx_psel;
+  /** RX pin select value. */
+  uint32_t rx_psel;
   /** Registers. */
   uintptr_t base;
   /** Interrupt line. */
@@ -68,9 +74,11 @@ extern const struct pbl_uart_ops pbl_uart_nrf54l_ops;
  * @param _irq Interrupt line.
  * @param _baudrate Initial baud rate, in bits per second.
  * @param _tx TX pin, from PBL_GPIO().
+ * @param _tx_psel TX pin select value, from PBL_SOC_NRF_PSEL().
  * @param _rx RX pin, from PBL_GPIO().
+ * @param _rx_psel RX pin select value, from PBL_SOC_NRF_PSEL().
  */
-#define PBL_UART_NRF54L_DEFINE(sym, _name, _base, _irq, _baudrate, _tx, _rx)                       \
+#define PBL_UART_NRF54L_DEFINE(sym, _name, _base, _irq, _baudrate, _tx, _tx_psel, _rx, _rx_psel)   \
   PBL_UART_STATE_DEFINE(sym);                                                                      \
   static struct pbl_uart_nrf54l_state sym##_nrf54l_state;                                          \
   PBL_DEVICE_INSTANCE(sym, struct pbl_uart_nrf54l, struct pbl_uart, uart){                         \
@@ -79,7 +87,9 @@ extern const struct pbl_uart_ops pbl_uart_nrf54l_ops;
     .base = (_base),                                                                               \
     .irq = (_irq),                                                                                 \
     .tx = _tx,                                                                                     \
+    .tx_psel = (_tx_psel),                                                                         \
     .rx = _rx,                                                                                     \
+    .rx_psel = (_rx_psel),                                                                         \
   };                                                                                               \
   PBL_IRQ_CONNECT_NUM(_irq, CONFIG_UART_NRF54L_IRQ_PRIO, pbl_uart_nrf54l_irq_handler, &sym##_inst, \
                       0)

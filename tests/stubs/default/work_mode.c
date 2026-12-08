@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 #include <pbl/kernel/compiler.h>
-#include <pbl/services/notifications/work_mode.h>
+#include <pebble/services/notifications/work_mode.h>
 
 bool PBL_WEAK work_mode_is_active(void) {
   return false;

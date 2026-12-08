@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "clar.h"
-#include "pbl/services/hourly_chime.h"
-#include "pbl/services/notifications/work_mode.h"
+#include "pebble/services/hourly_chime.h"
+#include "pebble/services/notifications/work_mode.h"
 #include "pbl/settings/settings.h"
 
 #include <errno.h>
-#include "pbl/services/speaker/speaker_service.h"
+#include "pebble/services/speaker/speaker_service.h"
 #include <pbl/kernel/work.h>
-#include "pbl/services/time.h"
+#include "pebble/services/time.h"
 #include <string.h>
 #include <stdlib.h>
 

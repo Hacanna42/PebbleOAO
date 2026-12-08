@@ -10,10 +10,10 @@
 #include <pbl/kernel/syscall.h>
 #include <pbl/kernel/time.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/clock.h>
-#include <pbl/services/light.h>
+#include <pebble/services/clock.h>
+#include <pebble/services/light.h>
 #ifdef CONFIG_SPEAKER
-#include <pbl/services/speaker/speaker_service.h>
+#include <pebble/services/speaker/speaker_service.h>
 #endif
 #include <pbl/kernel/work.h>
 #include <pbl/util/size.h>

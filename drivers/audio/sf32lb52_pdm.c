@@ -5,8 +5,6 @@
 
 #include <pbl/devicetree.h>
 #include <pbl/drivers/audio/sf32lb52.h>
-#include <pbl/drivers/clk/sf32lb.h>
-#include <pbl/drivers/reset/sf32lb.h>
 #include <pbl/kernel/cache.h>
 #include <pbl/kernel/idle.h>
 #include <pbl/kernel/irq.h>
@@ -194,22 +192,6 @@ void pbl_audio_sf32lb52_pdm_irq_handler(const struct pbl_audio_sf32lb52_pdm *pdm
 
 static int prv_init(const struct pbl_audio_dai *dai) {
   const struct pbl_audio_sf32lb52_pdm *pdm = prv_dev(dai);
-  int ret;
-
-  ret = pbl_device_init(&pdm->clk.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = pbl_device_init(&pdm->dma->ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = pbl_device_init(&pdm->rst.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
 
   return pbl_pinctrl_select_state(pdm->pinctrl, PBL_PINCTRL_STATE_DEFAULT);
 }

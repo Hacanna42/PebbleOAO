@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
 #include "clar.h"
-#include "pbl/services/battery/battery_charge_limit.h"
+#include "pebble/services/battery/battery_charge_limit.h"
 #include <pbl/kernel/work.h>
 #include "kernel/event_loop.h"
 #include "stubs_logging.h"

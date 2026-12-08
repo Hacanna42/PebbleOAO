@@ -1,8 +1,10 @@
 /* SPDX-FileCopyrightText: 2026 Core Devices LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include <pbl/drivers/charger.h>
-#include <pbl/services/battery/battery_charger.h>
+#include <pebble/services/battery/battery_charger.h>
+
+#ifdef CONFIG_CHARGER
+#include <pbl/drivers/power/charger.h>
 
 #include <kernel/events.h>
 
@@ -57,3 +59,18 @@ void battery_force_charge_enable(bool is_charging) {
 
   (void)pbl_charger_enable(CHARGER, is_charging);
 }
+#else
+void battery_charger_init(void) {
+}
+
+bool battery_is_usb_connected(void) {
+  return true;
+}
+
+bool battery_charge_controller_thinks_we_are_charging(void) {
+  return false;
+}
+
+void battery_force_charge_enable(bool is_charging) {
+}
+#endif

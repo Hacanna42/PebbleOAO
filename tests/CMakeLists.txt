@@ -35,7 +35,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(PYTHON_EXECUTABLE ${Python3_EXECUTABLE})
 
 include(extensions)
-include(pbl_test)
+include(pbl_test.cmake)
 include(nanopb)
 
 option(PBL_TEST_IMAGES "Build the image fixtures the graphics tests render against" ON)
@@ -51,11 +51,17 @@ add_compile_options(${PBL_TEST_C_FLAGS})
 set(PBL_TEST_DEFINES
   "CLAR_FIXTURE_PATH=\"${PBL_BASE}/tests/fixtures/\""
   CONFIG_ANALYTICS=1
+  CONFIG_SENSOR_ACCEL=1
+  CONFIG_VIBE=1
+  CONFIG_ALS=1
+  CONFIG_BACKLIGHT=1
+  CONFIG_CHARGER=1
+  CONFIG_SERVICE_WEATHER=1
   CONFIG_LOG=1
   CONFIG_DEVICE_NAMES=1
   # The flash layout every test sees; it belongs to no platform.
   CONFIG_BOARD_PARTITIONS_DUAL_SLOT=1
-  CONFIG_PBLBOOT=1
+  CONFIG_BOOT_PBLBOOT=1
   CONFIG_FIRMWARE_SLOT=0
   CONFIG_BACKLIGHT_STANDARD_INTENSITY=50
   CONFIG_KERNEL_NUM_PRIORITIES=5
@@ -213,7 +219,8 @@ file(GLOB_RECURSE pbl_test_dirs CONFIGURE_DEPENDS
 list(SORT pbl_test_dirs)
 foreach(list_file ${pbl_test_dirs})
   get_filename_component(dir ${list_file} DIRECTORY)
-  if(NOT dir STREQUAL "vendor/duma")
+  # The network tests and the fuzzers build programs of their own
+  if(NOT dir STREQUAL "vendor/duma" AND NOT dir MATCHES "^(net|fuzz)/")
     add_subdirectory(${dir})
   endif()
 endforeach()

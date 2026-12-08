@@ -7,16 +7,16 @@
 #include <pbl/kernel/reboot.h>
 #include <pbl/kernel/work.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/clock.h>
-#include <pbl/services/event_service.h>
-#include <pbl/services/runlevel.h>
 #include <pbl/task_wdt/task_wdt.h>
 
 #include <kernel/event_loop.h>
 #include <kernel/util/factory_reset.h>
+#include <pebble/boot/bootbit.h>
+#include <pebble/services/clock.h>
+#include <pebble/services/event_service.h>
+#include <pebble/services/runlevel.h>
 #include <process_management/worker_manager.h>
 #include <shell/normal/app_idle_timeout.h>
-#include <system/bootbits.h>
 #include <system/firmware_storage.h>
 #include <system/reboot_reason.h>
 
@@ -25,9 +25,10 @@
 
 #include <pbl/fs/fs.h>
 #include <pbl/kernel/malloc.h>
-#include <pbl/services/blob_db/pin_db.h>
-#include <pbl/services/blob_db/reminder_db.h>
-#include <pbl/services/timeline/event.h>
+
+#include <pebble/services/blob_db/pin_db.h>
+#include <pebble/services/blob_db/reminder_db.h>
+#include <pebble/services/timeline/event.h>
 #endif
 
 static bool s_in_factory_reset = false;
@@ -81,8 +82,8 @@ void factory_reset(bool should_shutdown) {
   // and a reset in that window (watchdog, crash, power loss) must land in
   // PRF instead of rebooting a half-wiped normal firmware.
   // "First use" is part of the PRF image for Snowy.
-  boot_bit_set(BOOT_BIT_FORCE_PRF);
-#ifdef CONFIG_PBLBOOT
+  (void)bootbit_set(BOOTBIT_FORCE_PRF);
+#ifdef CONFIG_BOOT_PBLBOOT
   // Invalidate both firmware slots so the bootloader doesn't boot into them
   firmware_storage_invalidate_firmware_slot(0);
   firmware_storage_invalidate_firmware_slot(1);

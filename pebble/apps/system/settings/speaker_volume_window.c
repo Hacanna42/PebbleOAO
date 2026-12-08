@@ -1,7 +1,7 @@
 /* SPDX-FileCopyrightText: 2026 Core Devices LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 #include "speaker_volume_window.h"
 
 #ifdef CONFIG_SPEAKER
@@ -12,8 +12,6 @@
 #include <stdio.h>
 
 #include <pbl/i18n/i18n.h>
-#include <pbl/services/notifications/alerts_preferences.h>
-#include <pbl/services/speaker/speaker_service.h>
 
 #include <applib/app_malloc.h>
 #include <applib/fonts/fonts.h>
@@ -21,6 +19,8 @@
 #include <applib/ui/ui.h>
 #include <kernel/pebble_tasks.h>
 #include <kernel/ui/system_icons.h>
+#include <pebble/services/notifications/alerts_preferences.h>
+#include <pebble/services/speaker/speaker_service.h>
 #include <shell/system_theme.h>
 
 #define VOLUME_STEP               5

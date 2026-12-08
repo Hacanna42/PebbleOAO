@@ -3,7 +3,7 @@
 #include "music_actions.h"
 
 #include <pbl/i18n/i18n.h>
-#include <pbl/services/music.h>
+#include <pebble/services/music.h>
 
 #include <applib/app_exit_reason.h>
 

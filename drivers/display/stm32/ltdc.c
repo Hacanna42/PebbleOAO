@@ -271,22 +271,13 @@ static int prv_enable(const struct pbl_display *disp) {
 static int prv_init(const struct pbl_display *disp) {
   const struct pbl_display_stm32_ltdc *ltdc = prv_ltdc(disp);
   const struct pbl_panel *panel = ltdc->panel;
+  const struct pbl_panel_props *panel_props = pbl_panel_get_props(panel);
   int ret;
 
   if (ltdc->bridge == nullptr || disp->framebuffer == nullptr ||
       prv_bpp(disp->props.format) == 0U ||
-      panel->bus_format != PBL_PANEL_BUS_FORMAT_MIPI_DSI_CMD_RGB888) {
+      panel_props->bus_format != PBL_PANEL_BUS_FORMAT_MIPI_DSI_CMD_RGB888) {
     return -ENOTSUP;
-  }
-
-  ret = pbl_device_init(&panel->dev);
-  if (ret != 0) {
-    return ret;
-  }
-
-  ret = pbl_device_init(&ltdc->bridge->dev);
-  if (ret != 0) {
-    return ret;
   }
 
   ret = prv_set_rotated(disp, false);
@@ -294,13 +285,9 @@ static int prv_init(const struct pbl_display *disp) {
     return ret;
   }
 
-  if (disp->props.width > panel->timing->hactive || disp->props.height > panel->timing->vactive) {
+  if (disp->props.width > panel_props->timing->hactive ||
+      disp->props.height > panel_props->timing->vactive) {
     return -ENOTSUP;
-  }
-
-  ret = pbl_device_init(&ltdc->clk.ctrl->dev);
-  if (ret != 0) {
-    return ret;
   }
 
   ret = pbl_clk_enable(&ltdc->clk);

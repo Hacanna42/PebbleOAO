@@ -9,15 +9,6 @@
 #include <pbl/kernel/syscall.h>
 #include <pbl/kernel/work.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/activity/activity.h>
-#include <pbl/services/clock.h>
-#include <pbl/services/notifications/alerts_preferences.h>
-#include <pbl/services/notifications/alerts_preferences_private.h>
-#include <pbl/services/notifications/do_not_disturb.h>
-#include <pbl/services/notifications/do_not_disturb_toggle.h>
-#include <pbl/services/notifications/work_mode.h>
-#include <pbl/services/time.h>
-#include <pbl/services/timeline/calendar.h>
 #include <pbl/util/math.h>
 #include <pbl/util/time.h>
 #include <pbl/util/units.h>
@@ -30,6 +21,15 @@
 #include <applib/ui/window_manager.h>
 #include <kernel/events.h>
 #include <kernel/ui/modals/modal_manager.h>
+#include <pebble/services/activity/activity.h>
+#include <pebble/services/clock.h>
+#include <pebble/services/notifications/alerts_preferences.h>
+#include <pebble/services/notifications/alerts_preferences_private.h>
+#include <pebble/services/notifications/do_not_disturb.h>
+#include <pebble/services/notifications/do_not_disturb_toggle.h>
+#include <pebble/services/notifications/work_mode.h>
+#include <pebble/services/time.h>
+#include <pebble/services/timeline/calendar.h>
 #include <process_state/app_state/app_state.h>
 #include <resource/resource_ids.auto.h>
 

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
-#include "pbl/services/speaker/key_sounds.h"
-#include "pbl/services/speaker/speaker_service.h"
+#include "pebble/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/speaker_service.h"
 #include "pbl/settings/settings.h"
 #include <pbl/kernel/work.h>
-#include "pbl/services/firmware_update.h"
-#include "pbl/services/notifications/do_not_disturb.h"
+#include "pebble/services/firmware_update.h"
+#include "pebble/services/notifications/do_not_disturb.h"
 #include "pbl/kernel/mutex.h"
 #include "kernel/low_power.h"
 #include "process_management/process_manager.h"

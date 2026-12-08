@@ -63,7 +63,7 @@ static int prv_early_init(const struct pbl_uart *uart) {
   const struct pbl_uart_stm32 *usart = prv_stm32(uart);
   int ret;
 
-  ret = pbl_device_init(&usart->clk.ctrl->dev);
+  ret = pbl_clk_init(&usart->clk);
   if (ret != 0) {
     return ret;
   }
@@ -102,20 +102,19 @@ static int prv_init(const struct pbl_uart *uart) {
   }
 
   if (usart->rx_dma != nullptr) {
+#ifdef CONFIG_DMA
     const struct pbl_dma_slave_config cfg = {
       .src_addr = prv_reg(usart, STM32H7_USART_RDR_OFFSET),
       .src_addr_width = PBL_DMA_SLAVE_BUSWIDTH_1_BYTE,
     };
 
-    ret = pbl_device_init(&usart->rx_dma->ctrl->dev);
-    if (ret != 0) {
-      return ret;
-    }
-
     ret = pbl_dma_slave_config(usart->rx_dma, &cfg);
     if (ret != 0) {
       return ret;
     }
+#else
+    return -ENOTSUP;
+#endif
   }
 
   pbl_irq_enable(usart->irq);
@@ -197,6 +196,7 @@ static void prv_poll_out(const struct pbl_uart *uart, uint8_t c) {
   pbl_irq_unlock();
 }
 
+#ifdef CONFIG_DMA
 // Hands over what the DMA wrote since the last drain
 static void prv_dma_drain(const struct pbl_uart_stm32 *usart) {
   struct pbl_uart_stm32_state *state = usart->state;
@@ -228,16 +228,19 @@ static void prv_dma_drain(const struct pbl_uart_stm32 *usart) {
 static void prv_dma_callback(void *arg, int status) {
   prv_dma_drain(arg);
 }
+#endif
 
 static int prv_rx_enable(const struct pbl_uart *uart) {
   const struct pbl_uart_stm32 *usart = prv_stm32(uart);
   uint32_t cr1 = USART_CR1_RXNEIE;
-  int ret;
 
   prv_putreg(usart, STM32H7_USART_RQR_OFFSET, USART_RQR_RXFRQ);
   prv_putreg(usart, STM32H7_USART_ICR_OFFSET, ICR_ERRORS | USART_ICR_IDLECF);
 
+#ifdef CONFIG_DMA
   if (usart->rx_dma != nullptr) {
+    int ret;
+
     // The buffer is invalidated whole, so it must not share cache lines with anything else
     pbl_dcache_flush_invalidate_range(usart->rx_buf, PBL_UART_STM32_RX_BUF_SIZE);
     usart->state->rx_pos = 0U;
@@ -252,6 +255,7 @@ static int prv_rx_enable(const struct pbl_uart *uart) {
     pbl_modifyl(0U, USART_CR3_DMAR, prv_reg(usart, STM32H7_USART_CR3_OFFSET));
     cr1 = USART_CR1_IDLEIE;
   }
+#endif
 
   pbl_modifyl(0U, cr1, prv_reg(usart, STM32H7_USART_CR1_OFFSET));
 
@@ -266,10 +270,12 @@ static void prv_rx_disable(const struct pbl_uart *uart) {
 
   pbl_modifyl(USART_CR1_RXNEIE | USART_CR1_IDLEIE, 0U, prv_reg(usart, STM32H7_USART_CR1_OFFSET));
 
+#ifdef CONFIG_DMA
   if (usart->rx_dma != nullptr) {
     (void)pbl_dma_terminate(usart->rx_dma);
     pbl_modifyl(USART_CR3_DMAR, 0U, prv_reg(usart, STM32H7_USART_CR3_OFFSET));
   }
+#endif
 
   pbl_idle_state_release(SOC_STM32_IDLE_STOP);
 }
@@ -278,10 +284,12 @@ void pbl_uart_stm32_irq_handler(const struct pbl_uart_stm32 *usart) {
   uint32_t isr = prv_getreg(usart, STM32H7_USART_ISR_OFFSET);
   uint32_t cr1 = prv_getreg(usart, STM32H7_USART_CR1_OFFSET);
 
+#ifdef CONFIG_DMA
   if ((cr1 & USART_CR1_IDLEIE) != 0U && (isr & USART_ISR_IDLE) != 0U) {
     prv_putreg(usart, STM32H7_USART_ICR_OFFSET, ICR_ERRORS | USART_ICR_IDLECF);
     prv_dma_drain(usart);
   }
+#endif
 
   if ((cr1 & USART_CR1_TCIE) != 0U && (isr & USART_ISR_TC) != 0U) {
     prv_tx_done(usart);

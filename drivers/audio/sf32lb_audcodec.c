@@ -5,8 +5,6 @@
 
 #include <pbl/devicetree.h>
 #include <pbl/drivers/audio/sf32lb.h>
-#include <pbl/drivers/clk/sf32lb.h>
-#include <pbl/drivers/dma/sf32lb.h>
 #include <pbl/kernel/cache.h>
 #include <pbl/kernel/delay.h>
 #include <pbl/kernel/idle.h>
@@ -755,21 +753,6 @@ static int prv_init(const struct pbl_audio_dai *dai) {
   (void)pbl_mutex_lock(&state->lock, PBL_FOREVER);
 
   if (state->ready) {
-    goto out;
-  }
-
-  ret = pbl_device_init(&dev->clk.ctrl->dev);
-  if (ret != 0) {
-    goto out;
-  }
-
-  ret = pbl_device_init(&dev->dac_dma->ctrl->dev);
-  for (uint8_t ch = 0U; ch < ADC_CHANNELS_MAX && ret == 0; ch++) {
-    if (dev->adc_dma[ch] != nullptr) {
-      ret = pbl_device_init(&dev->adc_dma[ch]->ctrl->dev);
-    }
-  }
-  if (ret != 0) {
     goto out;
   }
 

@@ -3,7 +3,7 @@
 
 #include "window.h"
 
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 
 #include "bluetooth.h"
 #include "menu.h"

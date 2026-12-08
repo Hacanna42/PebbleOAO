@@ -16,9 +16,9 @@
 #include <apps/prf/mfg_test_menu.h>
 #include <apps/prf/mfg_test_result.h>
 #include <mfg/mfg_serials.h>
+#include <pebble/services/bluetooth/local_id.h>
 #include <process_management/pebble_process_md.h>
 #include <process_state/app_state/app_state.h>
-#include <services/bluetooth/local_id.h>
 #include <system/version.h>
 
 static const char *prv_color_short_name(WatchInfoColor color) {
@@ -102,7 +102,7 @@ static void prv_append_result(char *buf, size_t bufsz, MfgTestId test) {
     case MfgTestId_Accel:
       snprintf(entry, sizeof(entry), "ACC:%c", rc);
       break;
-#ifdef CONFIG_MAG
+#ifdef CONFIG_SENSOR_MAG
     case MfgTestId_Mag:
       snprintf(entry, sizeof(entry), "MAG:%c", rc);
       break;
@@ -123,7 +123,7 @@ static void prv_append_result(char *buf, size_t bufsz, MfgTestId test) {
     case MfgTestId_Vibration:
       snprintf(entry, sizeof(entry), "VIB:%c", rc);
       break;
-#if defined(CONFIG_BOARD_OBELIX) && defined(CONFIG_MFG)
+#ifdef CONFIG_MFG_HRM_CTR_LEAKAGE
     case MfgTestId_HrmCtrLeakage:
       snprintf(entry, sizeof(entry), "HRM:%c", rc);
       break;

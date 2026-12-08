@@ -1,16 +1,16 @@
 /* SPDX-FileCopyrightText: 2026 devuterian */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/notifications/work_mode.h"
+#include "pebble/services/notifications/work_mode.h"
 
 #include "applib/ui/dialogs/dialog.h"
 #include "applib/ui/dialogs/simple_dialog.h"
 #include "kernel/event_loop.h"
 #include "kernel/ui/modals/modal_manager.h"
 #include "resource/resource_ids.auto.h"
-#include "pbl/services/activity/activity.h"
+#include "pebble/services/activity/activity.h"
 #include <pbl/i18n/i18n.h>
-#include "pbl/services/notifications/do_not_disturb.h"
+#include "pebble/services/notifications/do_not_disturb.h"
 #include <pbl/logging/logging.h>
 
 #include <stdint.h>

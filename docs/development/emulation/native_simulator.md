@@ -12,15 +12,16 @@ both hosts and boots it to the launcher on every change, and the
 The simulator reproduces a platform, but not an architecture:
 
 The platform
-: Each native board is a platform: its display, its buttons and touchscreen
-  if it has one, and the same firmware services, UI and apps built into the
-  firmware.
+: The `native` board is built for a platform: its display, its buttons and
+  touchscreen if it has one, and the same firmware services, UI and apps
+  built into the firmware. Emery is the default; pick another one with
+  `-DCONFIG_PLATFORM_<NAME>=y`.
 
-  | Board | Platform | Display |
+  | Platform | Option | Display |
   | --- | --- | --- |
-  | `native_flint` | Flint, Pebble 2 Duo | 144 × 168, black and white |
-  | `native_emery` | Emery, Pebble Time 2 | 200 × 228, color, touch |
-  | `native_gabbro` | Gabbro, Pebble Round 2 | 260 × 260 round, color, touch |
+  | Flint, Pebble 2 Duo | `CONFIG_PLATFORM_FLINT` | 144 × 168, black and white |
+  | Emery, Pebble Time 2 | `CONFIG_PLATFORM_EMERY` | 200 × 228, color, touch |
+  | Gabbro, Pebble Round 2 | `CONFIG_PLATFORM_GABBRO` | 260 × 260 round, color, touch |
 
 Not the architecture
 : The firmware is compiled for the host CPU, with the host compiler and C
@@ -42,6 +43,7 @@ Below the platform, each driver has a host implementation:
 | Vibration | Does nothing |
 | Microphone | Silent |
 | Bluetooth | A fake controller, or a real one over an HCI UART |
+| Ethernet | A Linux TAP interface |
 
 Log messages are not hashed in native builds, so the console shows them
 without a dictionary.
@@ -50,12 +52,14 @@ without a dictionary.
 
 Install a host C compiler and [SDL2](https://www.libsdl.org), both part of
 the dependencies in the {doc}`../../getting_started/index`. Then configure,
-build and run it, here for Emery:
+build and run it, here for Emery, and then for Gabbro:
 
 ```shell
-pbl configure --board native_emery
+pbl configure --board native
 pbl build
 pbl run
+
+pbl configure --board native -DCONFIG_PLATFORM_GABBRO=y
 ```
 
 {doc}`../../pbl/run` starts `build/pebbleos`, which can also be run by
@@ -117,6 +121,8 @@ always listening, with log lines printing above its prompt. `Ctrl-\` quits.
 - `-a ADDRESS`: with `CONFIG_NIMBLE_ID_ADDR_POSIX`, the random static Bluetooth
   address the watch uses (`XX:XX:XX:XX:XX:XX`, its two top bits set) instead
   of its controller's.
+- `-e IFNAME`: attach the Ethernet controller to this Linux TAP interface,
+  which must exist; the link is up while it is attached.
 - `-S FILE`: save the last frame to a BMP file on quitting.
 - `-l`: start with the colors as in sunlight.
 - `-i FILE`: install a `.pbw` app and launch it; repeat for more.
@@ -147,7 +153,7 @@ per SDK function, generated from the SDK's `pebble.h` by
 app's RAM are mapped to the host, firmware objects outside it are handed to
 the app as handles, structures whose layout differs are converted field by
 field, and function pointers become host trampolines that call back into
-the app. Variadic functions are converted by hand in `subsys/samsa`. The
+the app. Variadic functions are converted by hand in `pebble/samsa`. The
 firmware asks the process runtime (`process_management/process_runtime.h`)
 for a process's addresses, its SDK table and how to run it, and Samsa
 provides one in which processes not built into the firmware are
@@ -175,7 +181,7 @@ gdb build/pebbleos
 The compiler's sanitizers can be built in with Kconfig options:
 
 ```shell
-pbl configure --board=native_emery -DCONFIG_ASAN=y -DCONFIG_UBSAN=y
+pbl configure --board=native -DCONFIG_ASAN=y -DCONFIG_UBSAN=y
 ```
 
 - `CONFIG_ASAN`: AddressSanitizer, out-of-bounds and use-after-free accesses.
@@ -188,11 +194,11 @@ pbl configure --board=native_emery -DCONFIG_ASAN=y -DCONFIG_UBSAN=y
 
 ## In a browser
 
-The `wasm` variant of each native board builds the same virtual watch as
+The `wasm` variant of the native board builds the same virtual watch as
 WebAssembly, with [Emscripten](https://emscripten.org):
 
 ```shell
-pbl configure --board=native_emery/wasm
+pbl configure --board=native/wasm
 pbl build
 pbl run
 ```
@@ -204,8 +210,8 @@ select); on touch platforms the mouse is a finger on the screen. The
 firmware log is a click away. The Sunlight button, `L` or `?sunlight` in the
 page's address show the colors as in sunlight. The flash lives in memory, so the watch starts
 afresh on every load, and there is no shell. The {doc}`/playground` embeds
-these builds in the documentation, one per board in `pbl_playground_boards`
-in `docs/conf.py`.
+these builds in the documentation, one per platform in
+`pbl_playground_platforms` in `docs/conf.py`.
 
 Another page can embed a build in a frame and be its phone:
 
@@ -257,6 +263,13 @@ instead of pthreads, and the host's main loop is the browser's: each turn it
 delivers the interrupts, runs the kernel until it idles, and hands the browser
 back its thread. A kernel thread that never blocks gives the browser a turn
 every 20 ms.
+
+The page a WebAssembly build is served in belongs to the application, which
+gives it with `pbl_emscripten_page(SHELL <file> FILES <files>...)`: an
+Emscripten shell file and what it loads next to it. The firmware's is
+`pebble/emscripten/shell.html`, drawing the watch of its platform from
+`pebble/emscripten/frames/<platform>`. Without one, a build gets Emscripten's
+default page: the display and the log.
 
 Things the linker script provides on the target, such as the heaps, the app
 RAM and the build ID, are plain objects in `soc/native/posix/memory.c`.

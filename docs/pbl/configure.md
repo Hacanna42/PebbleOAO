@@ -6,13 +6,13 @@ variant and every Kconfig choice, so later commands need none of them
 again.
 
 ```shell
-pbl configure --board qemu_emery
+pbl configure --board qemu_pebble/m33
 ```
 
 The board names, and the revisions of each, are listed in
 {doc}`../boards/index`. A board with revisions takes one after `@`, e.g.
 `obelix@pvt`. A board variant, another way to build the same board, comes
-after `/`: `native_emery/wasm` builds the native watch as WebAssembly. It
+after `/`: `native/wasm` builds the native watch as WebAssembly. It
 applies `boards/<board>/defconfig.<variant>` and can bring its own
 toolchain (`toolchain.<variant>.cmake`).
 
@@ -57,7 +57,7 @@ give its directory (see
 {doc}`../development/build_system/applications`):
 
 ```shell
-pbl configure --board qemu_emery samples/hello_world
+pbl configure --board qemu_pebble/m33 samples/hello_world
 ```
 
 ## Variants

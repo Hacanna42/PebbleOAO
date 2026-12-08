@@ -1,16 +1,14 @@
 /* SPDX-FileCopyrightText: 2024 Google LLC */
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/speaker/key_sounds.h"
+#include "pebble/services/speaker/key_sounds.h"
 
 #include "watchface.h"
 
 #include <pbl/kernel/fatal.h>
 #include <apps/system/toggle/quiet_time.h>
-#include <pbl/services/notifications/work_mode.h>
+#include <pebble/services/notifications/work_mode.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/compositor/compositor_transitions.h>
-#include <pbl/services/notifications/do_not_disturb.h>
 
 #include <applib/app_launch_reason.h>
 #include <applib/app_timer.h>
@@ -21,6 +19,8 @@
 #include <apps/system_app_ids.h>
 #include <kernel/event_loop.h>
 #include <kernel/low_power.h>
+#include <pebble/services/compositor/compositor_transitions.h>
+#include <pebble/services/notifications/do_not_disturb.h>
 #include <popups/timeline/peek.h>
 #include <process_management/app_manager.h>
 #include <process_management/pebble_process_md.h>

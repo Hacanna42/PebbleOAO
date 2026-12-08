@@ -10,21 +10,22 @@
 #include <pbl/board/partitions.h>
 #include <pbl/drivers/flash.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/process_management/app_storage.h>
 #include <pbl/util/size.h>
 
+#include <pebble/services/process_management/app_storage.h>
 #include <resource/resource_version.auto.h>
-#include <system/bootbits.h>
 
 static const SystemResourceBank s_resource_banks[] = {
   {
     .begin = PART_SYSTEM_RESOURCES_BANK_0_OFFSET,
     .end = PART_SYSTEM_RESOURCES_BANK_0_OFFSET + PART_SYSTEM_RESOURCES_BANK_0_SIZE,
   },
+#ifdef PART_SYSTEM_RESOURCES_BANK_1_OFFSET
   {
     .begin = PART_SYSTEM_RESOURCES_BANK_1_OFFSET,
     .end = PART_SYSTEM_RESOURCES_BANK_1_OFFSET + PART_SYSTEM_RESOURCES_BANK_1_SIZE,
   },
+#endif
 };
 
 //! Index into s_resource_banks
@@ -38,8 +39,6 @@ static bool s_valid_resources_found = false;
 const ResourceStoreImplementation g_system_bank_impl;
 
 static void resource_storage_system_bank_init(void) {
-  boot_bit_clear(BOOT_BIT_NEW_SYSTEM_RESOURCES_AVAILABLE);
-
   ResourceStoreEntry entry = {
     .id = 0, // resource id 0 means the store itself
     .impl = &g_system_bank_impl,

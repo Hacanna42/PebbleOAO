@@ -4,8 +4,8 @@
 #include <errno.h>
 #include <inttypes.h>
 
-#include <pbl/drivers/audio.h>
-#include <pbl/drivers/charger.h>
+#include <pbl/drivers/audio/driver.h>
+#include <pbl/drivers/power/charger.h>
 #include <pbl/kernel/sem.h>
 #include <pbl/shell/shell.h>
 #include <pbl/util/math.h>

@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 
-#include "pbl/services/hourly_chime.h"
+#include "pebble/services/hourly_chime.h"
 
 #include "kernel/low_power.h"
 #include "pbl/kernel/mutex.h"
 #include "pbl/kernel/time.h"
-#include "pbl/services/firmware_update.h"
-#include "pbl/services/notifications/alerts_preferences.h"
-#include "pbl/services/notifications/do_not_disturb.h"
-#include "pbl/services/notifications/work_mode.h"
+#include "pebble/services/firmware_update.h"
+#include "pebble/services/notifications/alerts_preferences.h"
+#include "pebble/services/notifications/do_not_disturb.h"
+#include "pebble/services/notifications/work_mode.h"
 #include "pbl/settings/settings.h"
-#include "pbl/services/speaker/speaker_service.h"
+#include "pebble/services/speaker/speaker_service.h"
 #include <pbl/kernel/work.h>
-#include "pbl/services/time.h"
+#include "pebble/services/time.h"
 #include "resource/resource_ids.auto.h"
 
 static PBL_MUTEX_DEFINE(s_lock);

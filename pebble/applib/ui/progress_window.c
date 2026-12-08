@@ -3,9 +3,6 @@
 
 #include "progress_window.h"
 
-#include <pbl/services/compositor/compositor_transitions.h>
-#include <pbl/services/speaker/key_sounds.h>
-#include <pbl/services/timeline/timeline_resources.h>
 #include <pbl/util/math.h>
 #include <pbl/util/units.h>
 
@@ -14,6 +11,9 @@
 #include <applib/ui/app_window_stack.h>
 #include <applib/ui/window_private.h>
 #include <applib/ui/window_stack.h>
+#include <pebble/services/compositor/compositor_transitions.h>
+#include <pebble/services/speaker/key_sounds.h>
+#include <pebble/services/timeline/timeline_resources.h>
 #include <shell/system_theme.h>
 
 #define SCROLL_OUT_MS         250

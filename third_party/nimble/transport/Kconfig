@@ -41,7 +41,7 @@ config NIMBLE_HCI_SF32LB
 
 config NIMBLE_HCI_UART
     bool "H4 over UART"
-    depends on QEMU || UART_POSIX_BT_HCI
+    depends on SOC_QEMU_PEBBLE || UART_POSIX_BT_HCI
     help
       Talk H4 HCI to an external controller over the board's BT_HCI_UART.
       On QEMU this is the fourth serial port, on native boards the -b
@@ -112,8 +112,9 @@ config NIMBLE_ID_ADDR_CONTROLLER
 
 config NIMBLE_ID_ADDR_SF32LB_EFUSE
     bool "SF32LB eFUSE"
-    depends on SOC_FAMILY_SF32LB && NVMEM_SF32LB
+    depends on SOC_FAMILY_SF32LB && SOC_HAS_UNIQUE_ID
     select NIMBLE_ID_ADDR
+    select SOCINFO
     help
       Public address derived from the unique ID in the SoC's eFUSE.
 

@@ -9,9 +9,6 @@
 #include <pbl/kernel/assert.h>
 #include <pbl/kernel/fatal.h>
 #include <pbl/logging/logging.h>
-#include <pbl/services/activity/activity.h>
-#include <pbl/services/hrm/hrm_manager.h>
-#include <pbl/services/time.h>
 #include <pbl/util/math.h>
 #include <pbl/util/size.h>
 #include <pbl/util/stats.h>
@@ -24,6 +21,9 @@
 #include <applib/applib_malloc.auto.h>
 #include <applib/pbl_std/pbl_std.h>
 #include <kernel/events.h>
+#include <pebble/services/activity/activity.h>
+#include <pebble/services/hrm/hrm_manager.h>
+#include <pebble/services/time.h>
 #include <process_state/app_state/app_state.h>
 #include <process_state/worker_state/worker_state.h>
 #include <shell/prefs_syscalls.h>
@@ -1231,7 +1231,7 @@ bool health_service_cancel_metric_alert(HealthMetricAlert *alert) {
 }
 
 // ----------------------------------------------------------------------------------------------
-#ifdef CONFIG_HRM
+#ifdef CONFIG_SERVICE_HRM
 //! The HR and HRV sample periods share the app's single HRM subscription: subscribe with the
 //! union of the needed features at the shorter of the two periods, or unsubscribe when both
 //! requests are cleared.
@@ -1274,7 +1274,7 @@ static bool prv_update_hrm_subscription(HealthServiceState *state) {
 
 // ----------------------------------------------------------------------------------------------
 bool health_service_set_hrv_sample_period(uint16_t interval_sec) {
-#if !defined(CONFIG_HRM) || !defined(CONFIG_HRM_HRV)
+#if !defined(CONFIG_SERVICE_HRM) || !defined(CONFIG_HRM_HRV)
   return false;
 #else
   HealthServiceState *state = prv_get_state(false);
@@ -1293,7 +1293,7 @@ bool health_service_set_hrv_sample_period(uint16_t interval_sec) {
 }
 
 bool health_service_set_heart_rate_sample_period(uint16_t interval_sec) {
-#ifndef CONFIG_HRM
+#ifndef CONFIG_SERVICE_HRM
   return false;
 #else
   HealthServiceState *state = prv_get_state(false);
@@ -1313,7 +1313,7 @@ bool health_service_set_heart_rate_sample_period(uint16_t interval_sec) {
 
 // ----------------------------------------------------------------------------------------------
 uint16_t health_service_get_heart_rate_sample_period_expiration_sec(void) {
-#ifndef CONFIG_HRM
+#ifndef CONFIG_SERVICE_HRM
   return 0;
 #else
   if (!sys_activity_prefs_heart_rate_is_enabled()) {

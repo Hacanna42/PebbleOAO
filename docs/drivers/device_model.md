@@ -21,8 +21,8 @@ Three layers take part in getting from the hardware to the code that uses it:
 
 The device model needs nothing but C. Each device is declared in code, from
 what is known about the hardware: where its registers are, which interrupt it
-uses, which other devices it relies on. This is how the native boards work,
-as they have no hardware behind them to describe.
+uses, which other devices it relies on. This is how the native board works,
+as it has no hardware behind it to describe.
 
 The devicetree describes the hardware with the standard devicetree bindings,
 and generates the same device declarations a board would otherwise write by
@@ -79,7 +79,7 @@ classDiagram
   }
   class pbl_temp {
     class: ops, state
-    include/pbl/drivers/temp.h
+    include/pbl/drivers/temp/driver.h
   }
   class pbl_temp_vendor {
     driver: state, i2c, supply, resolution_bits
@@ -89,8 +89,8 @@ classDiagram
   pbl_temp *-- pbl_device : embeds
 ```
 
-Consumers take a pointer to the class struct and never see the driver
-struct. Things that are not devices of their own (a pin, a bus address) are
+Consumers take a pointer to the class struct and never see its layout nor
+the driver struct. Things that are not devices of their own (a pin, a bus address) are
 plain structs that point at their device, as the sensor's `struct
 pbl_i2c_dev`.
 
@@ -140,7 +140,21 @@ nothing a stray write can change: a device's description is what was built.
 
 A class is the software model of a kind of device: a temperature sensor, a
 GPIO port, a display. It lives in `drivers/<class>/`, with its interface in
-`include/pbl/drivers/<class>.h`, and is made of:
+two headers:
+
+- `include/pbl/drivers/<class>.h`, for the code using the devices: the API,
+  the roles, and what users hold or pass, such as `struct pbl_clk`. The class
+  struct is only declared, so users cannot reach into it.
+- `include/pbl/drivers/<class>/driver.h`, for the class and its drivers: it
+  includes `<class>.h` and adds the class struct, the ops, the class object,
+  the state and init macros, and the calls only drivers make.
+
+The class sources, the drivers and their headers include `driver.h`, every
+other user `<class>.h`. A bus class defines its struct in `<class>.h`, as the
+devices on the bus name it as their parent, and keeps only its ops and state
+to `driver.h`.
+
+A class is made of:
 
 - **The class struct**, embedding `struct pbl_device` as `dev`, with a pointer
   to the driver's ops:
@@ -200,14 +214,15 @@ GPIO port, a display. It lives in `drivers/<class>/`, with its interface in
 - **A simulator**, optional: a driver with no hardware behind it, driven
   through an API next to the class; see [](simulators.md).
 - **A class file**, `<class>.class.yaml`, giving the build its type, its
-  header and its roles, and how devicetree nodes refer to its devices; see
+  headers and its roles, and how devicetree nodes refer to its devices; see
   {ref}`devicetree-classes`.
 
 ### Drivers
 
 A driver implements a class for one kind of hardware. It lives in
 `drivers/<class>/<driver>.c`, with a public header in
-`include/pbl/drivers/<class>/<driver>.h` holding:
+`include/pbl/drivers/<class>/<driver>.h`, which includes the class's
+`driver.h` and holds:
 
 - **The driver struct**, embedding the class struct first, followed by its
   state and what the driver needs from the hardware description:
@@ -249,6 +264,10 @@ A driver implements a class for one kind of hardware. It lives in
   ```
 
 - the ops and interrupt handlers the macro names.
+
+A driver whose users call it beyond the class declares those calls in
+`include/pbl/drivers/<class>/<driver>_api.h`, which its header includes, so
+its users need not see the driver struct.
 
 The ops recover the driver struct from the class struct, and only ever write
 to the state:
@@ -302,7 +321,7 @@ supply is not, so `PBL_DEVICE_DEPENDS()` says it has to be up first too; see
 {ref}`device-model-init`.
 
 Devices of drivers with nothing to describe, as the simulators and the
-drivers of the native boards, are defined by the driver itself and named by a
+drivers of the native board, are defined by the driver itself and named by a
 symbol its header declares:
 
 ```c
@@ -409,9 +428,10 @@ config TEMP_VENDOR
 In C, the board enables it in its `defconfig`, with `CONFIG_TEMP_VENDOR=y`.
 
 **Instances.** `devicetree/instances/vendor_temp.inc` has one call per
-enabled node, with the symbol `dt_<label>`, followed by the devices the node
-refers to that are not its parent, so they are brought up first; see
-{ref}`devicetree-init-order`:
+enabled node, with the symbol `dt_<label>`, followed by the list of the
+devices the node refers to that are not its parent, so they are brought up
+first. The lists are in `devicetree/deps.c`, so that only it needs the types
+of those devices; see {ref}`devicetree-init-order`:
 
 ```c
 /* Generated from the board devicetree. */
@@ -421,7 +441,12 @@ refers to that are not its parent, so they are brought up first; see
 #include <pbl/drivers/regulator.h>
 
 PBL_TEMP_VENDOR_DEFINE(dt_temp0, &dt_i2c1, 0x48, &dt_ldo1, 12);
-PBL_DEVICE_DEPENDS(dt_temp0, &dt_temp0.dev, &dt_ldo1.dev);
+PBL_DEVICE_DEPENDS_LIST(dt_temp0, &dt_temp0.dev);
+```
+
+```c
+/* devicetree/deps.c */
+PBL_DEVICE_DEPS_DEFINE(dt_temp0, &dt_ldo1.dev);
 ```
 
 The driver includes it at its end, so the instances are compiled with it; the
@@ -431,8 +456,8 @@ file exists, empty, when the board has no such node or no tree:
 #include PBL_DT_INSTANCES(vendor_temp)
 ```
 
-In C, the board writes the same two lines in one of its sources, with names
-of its own:
+In C, the board writes the instance and its list in one of its sources, with
+names of its own:
 
 ```c
 PBL_TEMP_VENDOR_DEFINE(temp0, &i2c1, 0x48, &ldo1, 12);
@@ -544,7 +569,7 @@ are their own layer, independent of how devices are defined:
   die_temp: temp0          # a devicetree node
   accel:                   # a device defined in C
     symbol: SIM_ACCEL
-    include: pbl/drivers/imu/sim.h
+    include: pbl/drivers/sensor/sim.h
   ```
 
 - revisions, add-ons and applications change them in roles files of their
@@ -555,8 +580,8 @@ are their own layer, independent of how devices are defined:
 each role whose symbol is enabled:
 
 ```c
-const struct pbl_temp *const DIE_TEMP = &dt_temp0;
-const struct pbl_accel *const ACCEL = SIM_ACCEL;
+const struct pbl_sensor *const TEMP = &dt_temp0;
+const struct pbl_sensor *const ACCEL = SIM_ACCEL;
 ```
 
 An enabled symbol whose role has no device fails the build. The override
@@ -575,15 +600,19 @@ table position:
 - a device's `parent` is initialized first: the bus a sensor sits on, or the
   multi-function device it is a function of. A parent may also bring its
   children up from its own init with `pbl_device_init_children()`;
-- a driver's init calls `pbl_device_init()` on the other devices it uses, so
-  structural dependencies are not written down twice;
-- anything else, such as a supply that has to be up first, is listed next to
-  the instance with `PBL_DEVICE_DEPENDS()`, in the `dev_deps` iterable
-  section. The devicetree writes these for the devices a node refers to; see
-  {ref}`devicetree-init-order`.
+- the other devices it uses, such as a supply, a clock controller or an
+  interrupt controller, are listed next to the instance with
+  `PBL_DEVICE_DEPENDS()`, in the `dev_deps` iterable section. The devicetree
+  writes these for the devices a node refers to, with
+  `PBL_DEVICE_DEPENDS_LIST()` and the lists of `devicetree/deps.c`; see
+  {ref}`devicetree-init-order`;
+- a device the tree cannot tell, as one inside the node of the device using
+  it, is brought up by the driver's init with `pbl_device_init()`.
 
 `CONFIG_DEVICE_INIT_REVERSE` walks the table backwards, to check that nothing
-relies on its position.
+relies on its position. With `CONFIG_DEVICE_SHELL`, `device list` shows
+every device with its class, parent and state: ready, absent, or failed with
+the error its init returned.
 
 `pbl_device_init()` is idempotent, so a device is initialized exactly once
 however many others depend on it. A failed init marks the device
@@ -633,7 +662,7 @@ core lives in `drivers/mfd` and each cell in the class it implements.
 | Part | Driver | Device |
 | --- | --- | --- |
 | Core | `drivers/mfd/<chip>.c` | the chip, on its bus |
-| Charger | `drivers/charger/<chip>.c` | a `struct pbl_charger` |
+| Charger | `drivers/power/charger/<chip>.c` | a `struct pbl_charger` |
 | GPIOs | `drivers/gpio/<chip>.c` | a `struct pbl_gpio_port` |
 | Rails | `drivers/regulator/<chip>.c` | a `struct pbl_regulator` per rail |
 
@@ -659,26 +688,74 @@ interrupt, lets a consumer register a listener with
 a driver does not know who consumes its data, and a consumer does not know
 which driver produced it.
 
+## Locking
+
+A class takes a device lock, a `struct pbl_mutex` in its state, when its
+devices are shared: several threads call the API, such as a service, the shell
+and test apps, and a call is more than one step on the hardware or touches
+state the class keeps across calls, such as a use count, listeners or the
+brightness last applied. The class holds the lock around each call into the
+driver, so the ops need no lock of their own, and its driver header says so.
+A driver whose own work, such as an interrupt bottom half, touches the device
+takes the same lock, through `pbl_<class>_lock()`. A bus class whose lock is
+released from the controller's interrupt, as SPI's at the end of a transfer,
+takes a semaphore instead, as a mutex is released only by its owner.
+
+A class calls its listeners and callbacks without the device lock, as they may
+call back into it or block, which would otherwise rely on the lock being
+recursive or hold up every other user of the device. When reports must not
+interleave, a second lock in the state serializes them and the changes to the
+listeners, as the charger and network PHY classes do.
+
+A class takes no lock when its calls are single steps on a driver that keeps
+no state, when they must work from interrupts, as GPIO calls do, or when it
+already serializes requests another way, as the I2C class, which queues
+transfers and runs them in order: a blocking transfer waits for its own
+completion rather than holding a lock across the bus.
+
+A driver keeps a lock of its own for what no class lock covers:
+
+- hardware that several of its devices share, such as a codec whose input and
+  output run from one clock, a chip that is both a keypad and a GPIO port, or
+  the core of a multi-function device;
+- a device behind a class that takes no lock, such as a GPIO expander whose
+  pins are set by read-modify-write over its bus;
+- data it shares with its own work, such as the samples a simulator queues
+  for its timer to deliver.
+
 ## Adding a class
 
 This walks through adding a class for a kind of device the firmware does not
 know yet: a humidity sensor, read on demand, with one role, `humidity`.
 
 ```text
-include/pbl/drivers/humidity.h      class interface
-drivers/humidity/humidity.c         class object, device init, API
+include/pbl/drivers/humidity.h          class interface, for users
+include/pbl/drivers/humidity/driver.h   class interface, for drivers
+drivers/humidity/humidity.c             class object, device init, API
 drivers/humidity/humidity.class.yaml
 drivers/humidity/Kconfig
 drivers/humidity/CMakeLists.txt
-drivers/humidity/shell.c            optional
+drivers/humidity/shell.c                optional
 ```
 
-**The interface**, `include/pbl/drivers/humidity.h`, has the ops drivers
-implement, the class struct, the macros drivers build their
-instances with, the role and the API:
+**The interface for users**, `include/pbl/drivers/humidity.h`, declares the
+class struct and has the role and the API:
 
 ```c
 struct pbl_humidity;
+
+/** Humidity sensor of the board. */
+extern const struct pbl_humidity *const HUMIDITY;
+
+int pbl_humidity_read(const struct pbl_humidity *hum, uint32_t *milli_percent);
+```
+
+**The interface for drivers**, `include/pbl/drivers/humidity/driver.h`,
+includes it and has the ops drivers implement, the class struct and the
+macros drivers build their instances with:
+
+```c
+#include <pbl/drivers/humidity.h>
 
 struct pbl_humidity_ops {
   /** Optional. Bring the hardware up. */
@@ -697,9 +774,6 @@ struct pbl_humidity {
 extern const struct pbl_device_class pbl_humidity_class;
 int pbl_humidity_dev_init(const struct pbl_device *dev);
 
-/** Humidity sensor of the board. */
-extern const struct pbl_humidity *const HUMIDITY;
-
 #define PBL_HUMIDITY_STATE_DEFINE(sym) PBL_DEVICE_STATE_DEFINE(sym)
 
 #define PBL_HUMIDITY_INIT(sym, _name, _parent, _ops)                                               \
@@ -707,8 +781,6 @@ extern const struct pbl_humidity *const HUMIDITY;
     .dev = PBL_DEVICE_INIT_CLASS(sym, _name, pbl_humidity_dev_init, _parent, &pbl_humidity_class), \
     .ops = (_ops),                                                                                 \
   }
-
-int pbl_humidity_read(const struct pbl_humidity *hum, uint32_t *milli_percent);
 ```
 
 **The class**, `drivers/humidity/humidity.c`, defines the class object, brings
@@ -738,13 +810,14 @@ int pbl_humidity_read(const struct pbl_humidity *hum, uint32_t *milli_percent) {
 ```
 
 **The class file**, `drivers/humidity/humidity.class.yaml`, tells the build
-its type, its header and its role, needed whenever the class is enabled; see
+its type, its headers and its role, needed whenever the class is enabled; see
 {ref}`devicetree-classes`:
 
 ```yaml
 class: humidity
 type: struct pbl_humidity
 include: pbl/drivers/humidity.h
+driver-include: pbl/drivers/humidity/driver.h
 roles:
   humidity: HUMIDITY
 ```
@@ -827,9 +900,9 @@ drivers/humidity/Kconfig.vendor            driver symbol
 drivers/humidity/CMakeLists.txt            driver source
 ```
 
-**The header**, `include/pbl/drivers/humidity/vendor.h`, has the driver
-struct, with the class struct first, and the instance macro, taking what the
-hardware description gives:
+**The header**, `include/pbl/drivers/humidity/vendor.h`, includes the
+class's `driver.h` and has the driver struct, with the class struct first,
+and the instance macro, taking what the hardware description gives:
 
 ```c
 struct pbl_humidity_vendor {

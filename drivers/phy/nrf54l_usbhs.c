@@ -6,7 +6,7 @@
 
 #include <pbl/devicetree.h>
 #include <pbl/drivers/clk.h>
-#include <pbl/drivers/phy.h>
+#include <pbl/drivers/phy/driver.h>
 #include <pbl/kernel/delay.h>
 #include <pbl/kernel/irq.h>
 #include <pbl/kernel/mmio.h>
@@ -89,12 +89,6 @@ static void prv_vregusb_isr(const struct pbl_phy_nrf54l_usbhs *u) {
 // raises no event
 static int prv_init(const struct pbl_phy *phy) {
   const struct pbl_phy_nrf54l_usbhs *u = prv_usbhs(phy);
-  int ret;
-
-  ret = pbl_device_init(&u->clk.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
 
   u->data->phy = phy;
   pbl_work_init(&u->data->work, prv_work);

@@ -4,7 +4,6 @@
 #include <errno.h>
 
 #include <pbl/devicetree.h>
-#include <pbl/drivers/clk/sf32lb.h>
 #include <pbl/drivers/gpio/sf32lb.h>
 #ifdef CONFIG_PINCTRL_SF32LB52
 #include <pbl/drivers/pinctrl/sf32lb52.h>
@@ -401,11 +400,6 @@ int pbl_gpio_sf32lb_init(const struct pbl_device *dev) {
   const struct pbl_gpio_sf32lb *gpio =
       prv_port(PBL_CONTAINER_OF(dev, const struct pbl_gpio_port, dev));
   int ret;
-
-  ret = pbl_device_init(&gpio->clk.ctrl->dev);
-  if (ret != 0) {
-    return ret;
-  }
 
   ret = pbl_clk_enable(&gpio->clk);
   if (ret != 0) {

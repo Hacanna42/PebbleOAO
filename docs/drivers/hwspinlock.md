@@ -7,10 +7,15 @@ around the accesses it shares. Without an entry, taking it only locks
 interrupts. Locks work before their controller is initialized, as for the pins
 of an early console.
 
+Consumers include `include/pbl/drivers/hwspinlock.h`, where the
+controller is opaque. Controller drivers include
+`include/pbl/drivers/hwspinlock/driver.h`, which adds the controller
+structure and its operations.
+
 | | |
 | --- | --- |
 | Directory | `drivers/hwspinlock` |
-| Header | `pbl/drivers/hwspinlock.h` |
+| Header | `pbl/drivers/hwspinlock.h`, `pbl/drivers/hwspinlock/driver.h` |
 | Kconfig | `CONFIG_HWSPINLOCK`, selected by the drivers and code that use it |
 | API | {apidoc}`API reference <drivers_hwspinlock>` |
 
@@ -28,5 +33,5 @@ holder stopped with it.
 
 | Driver | Shares |
 | --- | --- |
-| STM32 pin controller and GPIO | Port registers, between the cores of an STM32H747 |
-| STM32 GPIO and RTC | EXTI triggers and their routing in the SYSCFG, between the cores of an STM32H747 |
+| STM32 pin controller and GPIO | Port registers and their routing to the EXTI in the SYSCFG, between the cores of an STM32H747 |
+| STM32H7 EXTI | Triggers and masks of its lines, between the cores of an STM32H747 |

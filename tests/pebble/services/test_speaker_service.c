@@ -4,11 +4,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <pbl/drivers/audio.h>
-#include <pbl/drivers/charger.h>
+#include <pbl/drivers/audio/driver.h>
+#include <pbl/drivers/power/charger.h>
 #include <pbl/kernel/time.h>
 #include <pbl/kernel/work.h>
-#include <pbl/services/speaker/speaker_service.h>
 
 #include <clar.h>
 #include <fake_events.h>
@@ -16,6 +15,7 @@
 #include <fake_pbl_malloc.h>
 #include <fake_pebble_tasks.h>
 #include <fake_sys_work.h>
+#include <pebble/services/speaker/speaker_service.h>
 
 #include <resource/resource.h>
 

@@ -496,7 +496,7 @@ pbl_clar_test(test_key_sounds
 pbl_clar_test(test_battery_charge_estimate)
 
 pbl_clar_test(test_qemu_charge_connection
-  SOURCES drivers/charger/sim.c
+  SOURCES drivers/power/charger/sim.c
 )
 
 pbl_clar_test(test_clock_time

@@ -5,6 +5,7 @@
 #include "kernel/low_power.h"
 #include "pbl/kernel/mutex.h"
 #include "pbl/kernel/time.h"
+#include <pbl/kernel/timezone.h>
 #include "pebble/services/firmware_update.h"
 #include "pebble/services/notifications/alerts_preferences.h"
 #include "pebble/services/notifications/do_not_disturb.h"

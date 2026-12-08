@@ -518,7 +518,7 @@ static void prv_update_enable_timer_cb(struct pbl_work *work) {
 
 // Every path that makes the sensor runnable again posts its own pass.
 static void prv_schedule_update_if_needed(void) {
-  if (prv_can_turn_sensor_on() || hrm_is_enabled(HRM)) {
+  if (prv_can_turn_sensor_on() || hrm_ppg_is_running()) {
     pbl_sys_work_call(prv_update_hrm_enable_system_cb, nullptr);
   }
 }

@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "clar.h"
 #include <pbl/drivers/power/charger.h>
-#include <pbl/drivers/charger/sim.h>
+#include <pbl/drivers/power/charger/sim.h>
 
 extern const struct pbl_charger pbl_charger_sim;
 

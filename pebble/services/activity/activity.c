@@ -382,6 +382,11 @@ static void prv_spo2_subscription_update(uint32_t now_ts) {
     }
 
     // SpO2 needs the wearer to be still; wait for a minute without walking.
+    if (!s_activity_state.spo2.currently_sampling && !prv_spo2_wearer_is_still()) {
+      return;
+    }
+
+    // SpO2 needs the wearer to be still; wait for a minute without walking.
     if (!s_activity_state.spo2.currently_sampling &&
         (s_activity_state.last_minute_steps > ACTIVITY_SPO2_MAX_STEPS_PER_MIN)) {
       return;

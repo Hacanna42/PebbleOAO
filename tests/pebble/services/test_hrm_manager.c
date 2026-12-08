@@ -1503,12 +1503,12 @@ void test_hrm_manager__no_reeval_wakeup_while_sensor_cannot_run(void) {
   HRMSessionRef session_ref =
       sys_hrm_manager_app_subscribe(1 /*app_id*/, 1 /*interval_s*/, 0 /*expire_s*/, HRMFeature_BPM);
   fake_sys_work_callbacks_invoke_pending();
-  cl_assert_equal_b(hrm_is_enabled(HRM), true);
+  cl_assert_equal_b(hrm_ppg_is_running(), true);
 
   // Entering stationary mode powers the sensor down; that transition posts its own callback.
   hrm_manager_enable(false);
   fake_sys_work_callbacks_invoke_pending();
-  cl_assert_equal_b(hrm_is_enabled(HRM), false);
+  cl_assert_equal_b(hrm_ppg_is_running(), false);
 
   cl_assert_equal_i(list_count(s_sys_work_callback_head), 0);
   sys_hrm_manager_set_update_interval(session_ref, PBL_SEC_PER_DAY, 0 /*expire_s*/);
@@ -1519,7 +1519,7 @@ void test_hrm_manager__no_reeval_wakeup_while_sensor_cannot_run(void) {
   // Leaving stationary mode has to bring the sensor back.
   hrm_manager_enable(true);
   fake_sys_work_callbacks_invoke_pending();
-  cl_assert_equal_b(hrm_is_enabled(HRM), true);
+  cl_assert_equal_b(hrm_ppg_is_running(), true);
 
   // With the sensor runnable again the calls post as before.
   sys_hrm_manager_set_update_interval(session_ref, 1, 0 /*expire_s*/);

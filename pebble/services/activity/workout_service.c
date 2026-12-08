@@ -524,7 +524,7 @@ bool workout_service_start_workout(ActivitySessionType type) {
     if (s_workout_data.hrm_session == HRM_INVALID_SESSION_REF ||
         !sys_hrm_manager_set_update_interval(s_workout_data.hrm_session, 1, 0)) {
       s_workout_data.hrm_session =
-          sys_hrm_manager_app_subscribe(app_get_app_id(), 1, 0, HRMFeature_BPM);
+          sys_hrm_manager_app_subscribe(app_get_app_id(), 1, 0, prv_hrm_features());
     }
     // Switch the HR algorithm to a motion-tuned model for this workout type. Auto activity tracking
     // is disabled above, so there's no competing scene source while the workout runs.

@@ -15,7 +15,8 @@ _marie_sdk_version="$(head -n1 "$_marie_root/SDK_VERSION")"
 
 _marie_missing() {
   local missing=()
-  [ -x "$HOME/pebbleos-sdk-$_marie_sdk_version/arm-none-eabi/bin/arm-none-eabi-gcc" ] ||
+  [ -f "$HOME/pebbleos-sdk-$_marie_sdk_version/env.sh" ] ||
+    [ -x "$HOME/pebbleos-sdk-$_marie_sdk_version/arm-none-eabi/bin/arm-none-eabi-gcc" ] ||
     missing+=("sdk-$_marie_sdk_version")
   command -v dtc >/dev/null 2>&1 || missing+=("dtc")
   [ -x "$_marie_root/.venv/bin/python" ] || missing+=("venv")
@@ -60,6 +61,10 @@ fi
 # without the build's packages.
 export VIRTUAL_ENV="$_marie_root/.venv"
 export PATH="$_marie_root/.venv/bin:$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+if [ -f "$HOME/pebbleos-sdk-$_marie_sdk_version/env.sh" ]; then
+  # shellcheck disable=SC1090
+  source "$HOME/pebbleos-sdk-$_marie_sdk_version/env.sh"
+fi
 
 _marie_left="$(_marie_missing)"
 if [ -n "$_marie_left" ]; then

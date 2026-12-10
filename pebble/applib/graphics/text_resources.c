@@ -430,11 +430,14 @@ static bool prv_load_korean_header(KoreanCell cell, uint32_t offset, uint8_t bas
     return false;
   }
   if (header->width_px) {
-    // Raise enlarged Hangul to align with the surrounding Gothic text.
-    const int top_adjust = cell.height == KOREAN_NATIVE_SIZE ? 0 : 2;
-    const int top = baseline + prv_round_scale(header->top_offset_px - top_adjust, cell.height,
-                                               KOREAN_NATIVE_SIZE);
-    header->top_offset_px = top;
+    // Scale the bottom edge so glyphs on the same baseline stay level after rounding,
+    // then raise enlarged glyphs to align with the surrounding Gothic text.
+    const int lift =
+        cell.height == KOREAN_NATIVE_SIZE ? 0 : prv_round_scale(2, cell.height, KOREAN_NATIVE_SIZE);
+    const int bottom =
+        prv_round_scale(header->top_offset_px + header->height_px, cell.height, KOREAN_NATIVE_SIZE);
+    const int height = prv_round_scale(header->height_px, cell.height, KOREAN_NATIVE_SIZE);
+    header->top_offset_px = baseline + bottom - height - lift;
   }
   const int left = prv_round_scale(header->left_offset_px, cell.width, KOREAN_NATIVE_SIZE);
   const int right =

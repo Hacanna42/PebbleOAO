@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 from pathlib import Path
 from struct import Struct
 
@@ -14,6 +15,8 @@ NATIVE = 16
 HEADER = Struct("<BBbbb")
 RECORD_SIZE = HEADER.size + NATIVE * NATIVE // 8
 MASKS = Struct("<HH")
+# Enlarged thickness for 1px and 2px strokes, the same on both axes.
+STROKE_WIDTHS = {1: 2, 2: 3}
 
 
 def round_scale(value: int, target: int) -> int:
@@ -21,53 +24,59 @@ def round_scale(value: int, target: int) -> int:
     return -rounded if value < 0 else rounded
 
 
-def thin_line_costs(
-    pixels: list[int], width: int, height: int
-) -> tuple[list[int], list[int]]:
-    """Count the 1px strokes each column and row carries."""
-    cols = [0] * width
-    rows = [0] * height
-    for y in range(height):
-        for x in range(width):
-            p = y * width + x
-            if not pixels[p]:
-                continue
-            if not ((x > 0 and pixels[p - 1]) or (x + 1 < width and pixels[p + 1])):
-                cols[x] += 1
-            if not (
-                (y > 0 and pixels[p - width]) or (y + 1 < height and pixels[p + width])
-            ):
-                rows[y] += 1
-    return cols, rows
+def stroke_ends(lines: list[list[int]]) -> dict[int, list[int]]:
+    """Map the last line of each 1px or 2px stroke to the stroke widths ending there."""
+    ends: dict[int, list[int]] = defaultdict(list)
+    for line in lines:
+        start = None
+        for i, value in enumerate([*line, 0]):
+            if value and start is None:
+                start = i
+            elif not value and start is not None:
+                if i - start <= 2:
+                    ends[i - 1].append(i - start)
+                start = None
+    return ends
 
 
-def repeat_mask(costs: list[int], target: int) -> int:
-    """Pick the lines to draw twice, avoiding 1px strokes and staying near exact scaling."""
-    n = len(costs)
+def repeat_mask(n: int, target: int, ends: dict[int, list[int]]) -> int:
+    """Pick the lines to draw twice.
+
+    Strokes keep the widths in STROKE_WIDTHS where possible; ties go to the
+    layout closest to exact scaling.
+    """
     if not n or target == n:
         return 0
     if target == 2 * n:
         return (1 << n) - 1
-    states: dict[int, tuple[int, int]] = {0: (0, 0)}
-    for pos, cost in enumerate(costs):
+    # State: (lines drawn, last line repeated) -> (misses, max error, mask).
+    states: dict[tuple[int, int], tuple[int, int, int]] = {(0, 0): (0, 0, 0)}
+    for pos in range(n):
         remaining = n - pos - 1
-        following: dict[int, tuple[int, int]] = {}
-        for used, (score, mask) in states.items():
+        following: dict[tuple[int, int], tuple[int, int, int]] = {}
+        for (used, repeated), (misses, error, mask) in states.items():
             for count in (1, 2):
                 end = used + count
                 if not (end + remaining <= target <= end + 2 * remaining):
                     continue
-                error = end * n - (pos + 1) * target
-                candidate = score + error * error
-                if count == 2:
-                    candidate += cost * n * n
-                previous = following.get(end)
-                if previous is None or candidate < previous[0]:
-                    following[end] = (candidate, mask | ((count - 1) << pos))
+                miss = misses
+                for width in ends.get(pos, ()):
+                    drawn = count if width == 1 else repeated + count
+                    miss += drawn != STROKE_WIDTHS[width]
+                candidate = (
+                    miss,
+                    max(error, abs(end * n - (pos + 1) * target)),
+                    mask | ((count - 1) << pos),
+                )
+                key = (end, count)
+                previous = following.get(key)
+                if previous is None or candidate[:2] < previous[:2]:
+                    following[key] = candidate
         states = following
-    if target not in states:
+    finals = [value for (used, _), value in states.items() if used == target]
+    if not finals:
         raise ValueError(f"Cannot repeat {n} lines into {target}")
-    return states[target][1]
+    return min(finals, key=lambda value: value[:2])[2]
 
 
 def build_masks(strike: bytes, target: int) -> bytes:
@@ -84,13 +93,16 @@ def build_masks(strike: bytes, target: int) -> bytes:
         bits = int.from_bytes(
             strike[offset + HEADER.size : offset + RECORD_SIZE], "little"
         )
-        pixels = [(bits >> i) & 1 for i in range(width * height)]
-        cols, rows = thin_line_costs(pixels, width, height)
+        rows = [
+            [(bits >> (y * width + x)) & 1 for x in range(width)] for y in range(height)
+        ]
+        cols = [list(col) for col in zip(*rows)]
         scaled_width = round_scale(left + width, target) - round_scale(left, target)
         scaled_height = round_scale(height, target)
         out.extend(
             MASKS.pack(
-                repeat_mask(cols, scaled_width), repeat_mask(rows, scaled_height)
+                repeat_mask(width, scaled_width, stroke_ends(rows)),
+                repeat_mask(height, scaled_height, stroke_ends(cols)),
             )
         )
     return bytes(out)

@@ -9,13 +9,14 @@ arrows, box drawing, miscellaneous symbols and others) in the order listed in
 `tools/font/build_dunggeunmo.py`, which must match `text_resources.c`. Symbols
 wider than 16px (ℋ ℳ Ⅷ ⅲ ⅶ ⅷ ⅻ ♲) are left to the fallback fonts.
 
-Gothic 14, 18 and 24 use the native 16×16 cell. Gothic 28 draws a 22×22
+Gothic 14, 18 and 24 use the native 16×16 cell. Gothic 28 draws a 24×24
 cell and Gothic 36 a 32×32 cell, so the Time 2 notification sizes Small,
-Default and Large show Hangul at 16, 22 and 32px. The 32px cell is an exact
-2× scale. The 22px cell repeats six rows and six columns per glyph, chosen
-by `DUNGGEUNMO_FULL_22_MASKS.bin` to prefer blank lines and 2px strokes. A 1px
-stroke still becomes 2px in 399 of the 11,172 syllables (3.6%); 20 and 21px
-give the same share and 23px gives 8.7%. Both weights share the same bitmaps.
+Default and Large show Hangul at 16, 24 and 32px. The 32px cell is an exact
+2× scale. The 24px cell repeats eight rows and eight columns per glyph, chosen
+by `DUNGGEUNMO_FULL_24_MASKS.bin` so that 1px strokes become 2px and 2px
+strokes become 3px on both axes. 10,404 of the 11,172 syllables (93.1%) keep
+every stroke at those widths; 22px reaches 53% and 23px 81%.
+Both weights share the same bitmaps.
 The `MARIE_SYMBOLS_*.pbf` files are the original TUMBLED PBFs repacked with
 Hangul syllables and compatibility jamo removed. They supply kana and the
 symbols DungGeunMo lacks; their glyph bitmaps and metrics are retained.
@@ -36,8 +37,8 @@ Regenerate the strike with Python and `freetype-py` from `DungGeunMo.ttf`
 python tools/font/build_dunggeunmo.py DungGeunMo.ttf DUNGGEUNMO_FULL_16.glyphs
 ```
 
-Regenerate the 22px masks from the strike:
+Regenerate the 24px masks from the strike:
 
 ```sh
-python tools/font/build_dunggeunmo_masks.py DUNGGEUNMO_FULL_16.glyphs 22 DUNGGEUNMO_FULL_22_MASKS.bin
+python tools/font/build_dunggeunmo_masks.py DUNGGEUNMO_FULL_16.glyphs 24 DUNGGEUNMO_FULL_24_MASKS.bin
 ```

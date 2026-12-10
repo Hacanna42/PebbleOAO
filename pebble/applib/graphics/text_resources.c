@@ -300,7 +300,7 @@ static GlyphData *prv_line_cache_glyph(LineCacheData *data) {
 #define KOREAN_SYLLABLE_COUNT 11172
 #define KOREAN_HEADER_SIZE    4
 #define KOREAN_NATIVE_SIZE    16
-#define KOREAN_MEDIUM_SIZE    22
+#define KOREAN_MEDIUM_SIZE    24
 #define KOREAN_MASK_SIZE      4
 #define KOREAN_BITMAP_BYTES   (KOREAN_NATIVE_SIZE * KOREAN_NATIVE_SIZE / 8)
 #define KOREAN_RECORD_SIZE    (sizeof(GlyphHeaderData) + KOREAN_BITMAP_BYTES)
@@ -409,7 +409,7 @@ static bool prv_load_korean_masks(KoreanCell cell, uint32_t offset, uint16_t mas
   }
   const uint32_t index = (offset - KOREAN_HEADER_SIZE) / KOREAN_RECORD_SIZE;
   uint8_t raw[KOREAN_MASK_SIZE];
-  if (sys_resource_load_range(SYSTEM_APP, RESOURCE_ID_DUNGGEUNMO_22_MASKS,
+  if (sys_resource_load_range(SYSTEM_APP, RESOURCE_ID_DUNGGEUNMO_24_MASKS,
                               KOREAN_HEADER_SIZE + index * KOREAN_MASK_SIZE, raw,
                               sizeof(raw)) != sizeof(raw)) {
     return false;

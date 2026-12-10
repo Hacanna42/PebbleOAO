@@ -2993,8 +2993,8 @@
     },
     {
       "type": "raw",
-      "name": "DUNGGEUNMO_22_MASKS",
-      "file": "normal/base/fonts/dunggeunmo/DUNGGEUNMO_FULL_22_MASKS.bin",
+      "name": "DUNGGEUNMO_24_MASKS",
+      "file": "normal/base/fonts/dunggeunmo/DUNGGEUNMO_FULL_24_MASKS.bin",
       "config": "CONFIG_I18N_KOREAN"
     }
   ],

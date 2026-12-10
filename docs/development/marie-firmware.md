@@ -1,7 +1,7 @@
 # Marie firmware for Pebble Time 2
 
 Based on stable PebbleOS **v4.37.0**. The Time 2 build includes Korean UI,
-TUMBLED fonts, dark mode, an optional 80% charge limit, and six extra vibration
+DungGeunMo Hangul, dark mode, an optional 80% charge limit, and six extra vibration
 patterns. These ports retain the palm gesture described below.
 
 ## Korean and fonts
@@ -13,14 +13,13 @@ built-in Korean entry to use the updated translations.
 
 The translation adapts [pebble-korean-language-pack](https://github.com/devuterian/pebble-korean-language-pack)
 to the current UI, including the new settings. Its CC0 notice is included with
-the catalog. [TUMBLED v1.3](https://github.com/TsFreddie/TUMBLED/releases/tag/v1.3)
-replaces the Korean font extension using the upstream Lite size mappings to fit
-the existing resource bank. It covers 2,350 Hangul syllables and kana, including
-every Hangul character in the Korean UI catalog. It does not cover every possible
-Hangul syllable. All 94 compatibility jamo (including ㅋㅋ, ㅎㅎ and ㅠㅠ) are
-added from Galmuri, one of TUMBLED's source families. The 36px size is scaled from 28px; Latin and
-emoji retain the original system fonts. See the font directory's NOTICE.md for
-coverage, attribution, and reproducible generation instructions.
+the catalog. DungGeunMo provides all 11,172 modern Hangul syllables and 93
+compatibility jamo, and the Hangul filler U+3164 is blank. Latin, digits,
+punctuation and 558 symbols also use DungGeunMo. Kana and other symbols use
+the existing TUMBLED bitmaps, and emoji use the original system fonts.
+Notification text sizes Small, Default and Large show Hangul at 16, 22 and 32px. See the
+[font notice](../../resources/normal/base/fonts/dunggeunmo/NOTICE.md) for
+size mappings and generation instructions.
 
 ## Additional settings
 

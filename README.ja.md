@@ -21,10 +21,9 @@ Q では **アップストリーム PebbleOS v4.48.1**（12 月 7 日 `main`）�
 **ハングルとフォント**
 
 - **韓国語翻訳を内蔵しました。** 別途ハングルパックを入れる必要はありません。追加機能や天気画面、テーマ設定に残っていた文言、新しい睡眠インサイト 26 個も韓国語に揃えました。
-- **TUMBLED ベースの韓国語フォントを入れました。** ハングル 2,350 文字と字母 94 文字が入っていて、`ㅋㅋ`、`ㅎㅎ`、`ㅠㅠ` も出ます。外部言語パックが入っていてもシステム上の韓国語は内蔵フォントを優先します。（11,172 文字全部ではないので、珍しい文字は出ないことがあります。）
+- **ドゥングンモ（DungGeunMo）の韓国語フォントを入れました。** ハングル 11,172 文字を全部入れたので、`똠`、`뷁` のような珍しい文字も出ます。字母（`ㅋㅋ`、`ㅎㅎ`、`ㅠㅠ`）、英字、数字、句読点、`₩`・`€` などの記号もドゥングンモに揃えました。通知の文字サイズ 小・標準・大 でハングルは 16・22・32px になります。外部言語パックが入っていてもシステム上の韓国語は内蔵フォントを優先します。
 - **韓国語はずっとファームウェア内蔵のままです。** アップストリームが内蔵外国語を外して言語パック 3 つから選ぶ方式に変わりましたが、韓国語はそのまま内蔵です。韓国語で使っていた設定もアップデート後に引き継がれます。
 - **Windows でよく使う特殊文字も補完しました。** `○`、`◯` が四角になっていた部分を直し、矢印・数学記号・丸文字・単位など抜けていた 707 文字を各フォントに追加しました。さすがに全 Unicode 文字が入っているわけではありません。
-- **大きい文字の字母と特殊文字は Source Han Sans 系に揃えました。** 大きい韓国語本文の横に `ㅋㅋ`、`ㅎㅎ`、`ㅠㅠ` や二重子音が来ても浮きにくくしています。小さい文字は従来の見た目のままです。
 - **絵文字フォントに無くてもすぐ諦めません。** 通常フォントにある記号ならそちらから探して表示するように直しました。
 - **カラー絵文字が使えます。** M の頃は容量不足でモノクロにしていましたが、アップストリームが内蔵外国語を外して空きができたので N からまたカラーです。
 - **テキストのプログレスバーもちゃんと見えます。** Telegram ボットなどで飛んでくる `▓▓▓░░░` みたいなブロック文字をフォントに直接描き込みました。
@@ -352,9 +351,10 @@ F の頃に撮った画面なので、N 以降のアップストリーム画面�
 - **[ericmigi · #2989](https://github.com/coredevices/PebbleOS/pull/2989), [#3132](https://github.com/coredevices/PebbleOS/pull/3132)** おやすみ時間中の通知自動閉じと音声入力アニメーション削除を取り込みました。
 - **[jmsunseri · #3112](https://github.com/coredevices/PebbleOS/pull/3112)** スマートアラームの予約・状態遷移修正を取り込みました。
 - **[pebble-korean-language-pack](https://github.com/devuterian/pebble-korean-language-pack)** 韓国語翻訳を取り込んでベース版に合わせ、追加機能の文言を翻訳しました。
-- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** 内蔵フォントとして入れました。容量に合わせて文字構成を調整し、足りない字母は Galmuri で補いました。
-- **[quiple/Galmuri](https://github.com/quiple/galmuri)** 小さい文字の字母と特殊文字の補完に使いました。
-- **[Adobe Source Han Sans](https://github.com/adobe-fonts/source-han-sans)** 大きい文字の字母と特殊文字に使いました。
+- **[둥근모꼴+Fixedsys](https://cactus.tistory.com/193)** ハングル・英字・数字・句読点の内蔵フォントです。パブリックドメインです。
+- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** ドゥングンモに無い仮名と一部の特殊文字に使います。
+- **[quiple/Galmuri](https://github.com/quiple/galmuri)** 小さい文字の特殊文字の補完に使いました。
+- **[Adobe Source Han Sans](https://github.com/adobe-fonts/source-han-sans)** 大きい文字の特殊文字に使いました。
 - **[coredevices/mobileapp](https://github.com/coredevices/mobileapp)** 一緒に使う Android アプリのベースです。
 - **[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)** スマホアプリでアップデート説明の Markdown・画像・GIF を表示する時に使っています。表内の HTML 画像処理はアプリ側で補完しました。
 - **[iconography フォーク](https://github.com/devuterian/iconography)** 既存アイコンに韓国でよく使われるアプリの通知アイコンを追加しました。

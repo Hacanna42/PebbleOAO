@@ -10,10 +10,10 @@ config I18N
 if I18N
 
 config I18N_KOREAN
-    bool "Built-in Korean and TUMBLED fonts"
-    default y if BOARD_OBELIX || BOARD_QEMU_EMERY
+    bool "Built-in Korean and DungGeunMo fonts"
+    default y if BOARD_OBELIX || (BOARD_QEMU_PEBBLE && PLATFORM_EMERY)
     help
-      Include Korean strings and Korean/Japanese TUMBLED font subsets
+      Include Korean strings, DungGeunMo Hangul and TUMBLED kana and symbols
       on Time 2 without changing the flash partition layout.
 
 module = I18N

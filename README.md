@@ -21,11 +21,10 @@ Q는 **업스트림 PebbleOS v4.48.1**(12월 7일 `main`) 위에 아래 기능�
 **한글과 폰트**
 
 - **한글 번역을 넣었습니다.** 한글팩을 따로 설치하지 않아도 됩니다. 추가 기능이랑 날씨 화면, 테마 설정에 남아 있던 문구, 새 수면 인사이트 문구 26개도 한국어로 맞췄습니다.
-- **TUMBLED 기반 한글 폰트를 넣었습니다.** 한글 2,350자와 낱자 자모 94자가 들어 있습니다. `ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`도 됩니다. 다만 한글 11,172자를 전부 넣은 건 아니라 일부 드문 글자는 안 나올 수 있습니다.
+- **둥근모꼴 한글 폰트를 넣었습니다.** 한글 11,172자를 전부 넣어서 `똠`, `뷁` 같은 드문 글자도 나옵니다. 낱자 자모(`ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`), 영문, 숫자, 문장부호, `₩`·`€` 같은 기호도 둥근모꼴로 통일했습니다. 알림 글자 크기 작게·기본·크게에서 한글은 16·22·32px로 나옵니다.
 - **한국어는 계속 펌웨어에 들어 있습니다.** 업스트림이 내장 외국어를 빼고 언어 팩 3개 중에서 골라 쓰는 방식으로 바뀌었는데, 한국어는 그대로 내장입니다. 한국어로 쓰던 설정도 업데이트 후 그대로 유지돼요.
 - **내장 한글 폰트를 먼저 씁니다.** 기존 언어팩이 깔려 있어도 시스템의 한글은 펌웨어에 넣어둔 폰트로 나옵니다.
 - **윈도우에서 자주 쓰는 특수문자도 채웠습니다.** `○`, `◯`가 네모로 나오던 부분을 고치고, 화살표·수학 기호·원문자·단위 등 빠져 있던 707자를 각 폰트에 추가했습니다. 모든 유니코드 문자가 들어간 건 아닙니다잉.
-- **큰 글씨의 자모와 특수문자는 본고딕 계열로 맞췄습니다.** 큰 한글 본문 옆에 `ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`나 겹자음이 와도 덜 따로 놀게 했습니다. 작은 글씨는 기존 모양을 유지했습니다.
 - **이모지 폰트에 없다고 바로 포기하지 않습니다.** 일반 폰트에 있는 기호라면 거기서 찾아서 보여주도록 고쳤습니다.
 - **컬러 이모지를 씁니다.** M 때는 공간이 모자라 흑백으로 돌렸는데, 업스트림이 내장 외국어를 빼면서 자리가 생겨 N부터 다시 컬러입니다.
 - **텍스트 진행 바도 제대로 보입니다.** 텔레그램 봇 같은 데서 오는 `▓▓▓░░░` 같은 블록 문자를 폰트에 직접 그려 넣었습니다.
@@ -353,9 +352,10 @@ F 때 찍은 화면이라 지금 버전(Q)과는 조금 다를 수 있습니다.
 - **[ericmigi · #2989](https://github.com/coredevices/PebbleOS/pull/2989), [#3132](https://github.com/coredevices/PebbleOS/pull/3132)** 조용한 시간 중 알림 자동 닫기와 받아쓰기 애니메이션 제거를 가져왔습니다.
 - **[jmsunseri · #3112](https://github.com/coredevices/PebbleOS/pull/3112)** 스마트 알람 예약과 상태 전환 수정을 가져왔습니다.
 - **[pebble-korean-language-pack](https://github.com/devuterian/pebble-korean-language-pack)** 한글 번역을 가져와 기반 버전에 맞추고, 추가 기능의 문구를 번역했습니다.
-- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** 내장 폰트로 넣었습니다. 저장 공간에 맞춰 글자 구성을 조정하고, 빠진 낱자 자모는 Galmuri로 보완했습니다.
-- **[quiple/Galmuri](https://github.com/quiple/galmuri)** 작은 글씨의 낱자 자모와 특수문자를 보완할 때 썼습니다.
-- **[Adobe Source Han Sans · 본고딕](https://github.com/adobe-fonts/source-han-sans)** 큰 글씨의 낱자 자모와 특수문자에 사용했습니다.
+- **[둥근모꼴+Fixedsys](https://cactus.tistory.com/193)** 내장 한글·영문·숫자·문장부호 폰트로 넣었습니다. 퍼블릭 도메인입니다.
+- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** 둥근모꼴에 없는 가나와 일부 특수문자에 씁니다.
+- **[quiple/Galmuri](https://github.com/quiple/galmuri)** 작은 글씨의 특수문자를 보완할 때 썼습니다.
+- **[Adobe Source Han Sans · 본고딕](https://github.com/adobe-fonts/source-han-sans)** 큰 글씨의 특수문자에 사용했습니다.
 - **[coredevices/mobileapp](https://github.com/coredevices/mobileapp)** 함께 쓰는 안드로이드 앱의 바탕입니다.
 - **[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)** 폰 앱에서 업데이트 설명의 마크다운·사진·GIF를 보여줄 때 사용합니다. 표 안 HTML 사진 처리는 앱 쪽에서 보완했습니다.
 - **[iconography 포크](https://github.com/devuterian/iconography)** 기존 아이콘에 한국에서 자주 쓰는 앱의 알림 아이콘을 추가했습니다.

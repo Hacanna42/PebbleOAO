@@ -294,9 +294,227 @@ static GlyphData *prv_line_cache_glyph(LineCacheData *data) {
   return (GlyphData *)&data->header;
 }
 
+#define KOREAN_JAMO_FIRST     0x3131
+#define KOREAN_JAMO_COUNT     94
+#define KOREAN_SYLLABLE_FIRST 0xac00
+#define KOREAN_SYLLABLE_COUNT 11172
+#define KOREAN_HEADER_SIZE    4
+#define KOREAN_NATIVE_SIZE    16
+#define KOREAN_MEDIUM_SIZE    22
+#define KOREAN_MASK_SIZE      4
+#define KOREAN_BITMAP_BYTES   (KOREAN_NATIVE_SIZE * KOREAN_NATIVE_SIZE / 8)
+#define KOREAN_RECORD_SIZE    (sizeof(GlyphHeaderData) + KOREAN_BITMAP_BYTES)
+
+typedef struct {
+  uint8_t width;
+  uint8_t height;
+} KoreanCell;
+
+typedef struct {
+  uint16_t first;
+  uint16_t count;
+} KoreanRange;
+
+// Latin, punctuation and symbols stored after the syllables, in this order.
+static const KoreanRange s_korean_text_ranges[] = {
+  {0x0020, 95}, {0x00a0, 96}, {0x2010, 24},  {0x2030, 15},  {0x20a0, 23}, {0x2100, 11},
+  {0x210c, 4},  {0x2115, 3},  {0x2119, 2},   {0x211d, 2},   {0x2120, 3},  {0x2124, 2},
+  {0x212a, 3},  {0x212e, 2},  {0x2132, 1},   {0x2134, 6},   {0x213b, 1},  {0x213d, 15},
+  {0x214e, 1},  {0x2160, 7},  {0x2168, 10},  {0x2173, 3},   {0x2178, 3},  {0x217c, 8},
+  {0x2190, 41}, {0x21bc, 17}, {0x21e0, 4},   {0x2202, 1},   {0x2206, 2},  {0x2211, 2},
+  {0x2219, 2},  {0x221e, 1},  {0x2229, 1},   {0x2243, 1},   {0x2248, 1},  {0x2260, 2},
+  {0x2264, 2},  {0x2488, 20}, {0x24b6, 52},  {0x2500, 128}, {0x25a0, 1},  {0x25a4, 10},
+  {0x25c9, 16}, {0x25e4, 2},  {0x2600, 114}, {0x267f, 1},   {0x2756, 1},  {0x275b, 4},
+  {0x2764, 1},  {0x3002, 1},  {0x3008, 8},   {0x3030, 1},   {0xff10, 10}, {0xff5e, 1},
+};
+
+static int prv_korean_index(Codepoint codepoint) {
+  if (codepoint - KOREAN_JAMO_FIRST < KOREAN_JAMO_COUNT) {
+    return codepoint - KOREAN_JAMO_FIRST;
+  }
+  if (codepoint - KOREAN_SYLLABLE_FIRST < KOREAN_SYLLABLE_COUNT) {
+    return KOREAN_JAMO_COUNT + codepoint - KOREAN_SYLLABLE_FIRST;
+  }
+  int index = KOREAN_JAMO_COUNT + KOREAN_SYLLABLE_COUNT;
+  for (size_t i = 0; i < PBL_ARRAY_SIZE(s_korean_text_ranges); ++i) {
+    const KoreanRange *range = &s_korean_text_ranges[i];
+    if (codepoint - range->first < range->count) {
+      return index + codepoint - range->first;
+    }
+    index += range->count;
+  }
+  return -1;
+}
+
+static KoreanCell prv_korean_cell(const FontResource *font_res, Codepoint codepoint) {
+#ifdef CONFIG_I18N_KOREAN
+  if (font_res->app_num == SYSTEM_APP && prv_korean_index(codepoint) >= 0) {
+    // Gothic 28 and 36 enlarge the 16px strike for the larger notification sizes.
+    switch (font_res->resource_id) {
+      case RESOURCE_ID_GOTHIC_14:
+      case RESOURCE_ID_GOTHIC_14_BOLD:
+      case RESOURCE_ID_GOTHIC_18:
+      case RESOURCE_ID_GOTHIC_18_BOLD:
+      case RESOURCE_ID_GOTHIC_24:
+      case RESOURCE_ID_GOTHIC_24_BOLD:
+      case RESOURCE_ID_GOTHIC_14_BUILTIN_EXTENDED:
+      case RESOURCE_ID_GOTHIC_18_BUILTIN_EXTENDED:
+      case RESOURCE_ID_GOTHIC_18_BOLD_BUILTIN_EXTENDED:
+      case RESOURCE_ID_GOTHIC_24_BOLD_BUILTIN_EXTENDED:
+        return (KoreanCell){16, 16};
+      case RESOURCE_ID_GOTHIC_28:
+      case RESOURCE_ID_GOTHIC_28_BOLD:
+      case RESOURCE_ID_GOTHIC_28_BUILTIN_EXTENDED:
+        return (KoreanCell){KOREAN_MEDIUM_SIZE, KOREAN_MEDIUM_SIZE};
+      case RESOURCE_ID_GOTHIC_36:
+      case RESOURCE_ID_GOTHIC_36_BOLD:
+      case RESOURCE_ID_GOTHIC_36_BUILTIN_EXTENDED:
+        return (KoreanCell){32, 32};
+    }
+  }
+#endif
+  return (KoreanCell){0};
+}
+
+static uint32_t prv_korean_glyph_offset(Codepoint codepoint) {
+  // Fixed-size glyphs in table order need no index table.
+  return KOREAN_HEADER_SIZE + prv_korean_index(codepoint) * KOREAN_RECORD_SIZE;
+}
+
+#ifdef CONFIG_I18N_KOREAN
+static int prv_round_scale(int value, unsigned target, unsigned native) {
+  const unsigned magnitude = value < 0 ? -value : value;
+  const int rounded = (magnitude * target + native / 2) / native;
+  return value < 0 ? -rounded : rounded;
+}
+
+//! Maps each enlarged line to its source line; set mask bits mark lines drawn twice.
+static bool prv_expand_lines(uint16_t mask, unsigned source, unsigned target, uint8_t *map) {
+  unsigned out = 0;
+  for (unsigned i = 0; i < source; ++i) {
+    for (unsigned n = (mask >> i) & 1 ? 2 : 1; n; --n) {
+      if (out == target) {
+        return false;
+      }
+      map[out++] = i;
+    }
+  }
+  return out == target;
+}
+
+static bool prv_load_korean_masks(KoreanCell cell, uint32_t offset, uint16_t masks[2]) {
+  if (cell.width == 2 * KOREAN_NATIVE_SIZE) {
+    masks[0] = masks[1] = UINT16_MAX;
+    return true;
+  }
+  const uint32_t index = (offset - KOREAN_HEADER_SIZE) / KOREAN_RECORD_SIZE;
+  uint8_t raw[KOREAN_MASK_SIZE];
+  if (sys_resource_load_range(SYSTEM_APP, RESOURCE_ID_DUNGGEUNMO_22_MASKS,
+                              KOREAN_HEADER_SIZE + index * KOREAN_MASK_SIZE, raw,
+                              sizeof(raw)) != sizeof(raw)) {
+    return false;
+  }
+  masks[0] = raw[0] | (raw[1] << 8);
+  masks[1] = raw[2] | (raw[3] << 8);
+  return true;
+}
+
+#endif
+
+static bool prv_load_korean_header(KoreanCell cell, uint32_t offset, uint8_t baseline,
+                                   GlyphHeaderData *header) {
+#ifdef CONFIG_I18N_KOREAN
+  const size_t loaded = sys_resource_load_range(SYSTEM_APP, RESOURCE_ID_DUNGGEUNMO_16, offset,
+                                                (uint8_t *)header, sizeof(*header));
+  if (loaded != sizeof(*header)) {
+    return false;
+  }
+  if (header->width_px) {
+    // Raise enlarged Hangul to align with the surrounding Gothic text.
+    const int top_adjust = cell.height == KOREAN_NATIVE_SIZE ? 0 : 2;
+    const int top = baseline + prv_round_scale(header->top_offset_px - top_adjust, cell.height,
+                                               KOREAN_NATIVE_SIZE);
+    header->top_offset_px = top;
+  }
+  const int left = prv_round_scale(header->left_offset_px, cell.width, KOREAN_NATIVE_SIZE);
+  const int right =
+      prv_round_scale(header->left_offset_px + header->width_px, cell.width, KOREAN_NATIVE_SIZE);
+  header->width_px = right - left;
+  header->height_px = prv_round_scale(header->height_px, cell.height, KOREAN_NATIVE_SIZE);
+  header->left_offset_px = left;
+  header->horiz_advance = prv_round_scale(header->horiz_advance, cell.width, KOREAN_NATIVE_SIZE);
+  return true;
+#else
+  return false;
+#endif
+}
+
+static PBL_NOINLINE bool prv_load_korean_bitmap(KoreanCell cell, uint32_t offset,
+                                                GlyphData *glyph) {
+#ifdef CONFIG_I18N_KOREAN
+  const unsigned width = glyph->header.width_px;
+  const unsigned height = glyph->header.height_px;
+  const size_t expanded_bytes = PBL_DIV_ROUND_UP(width * height, 8);
+  if (!expanded_bytes) {
+    return true;
+  }
+  // Scaling factors are at least one, so rounding the edges back gives the original extent.
+  const int left = glyph->header.left_offset_px;
+  const unsigned source_width = prv_round_scale(left + (int)width, KOREAN_NATIVE_SIZE, cell.width) -
+                                prv_round_scale(left, KOREAN_NATIVE_SIZE, cell.width);
+  const unsigned source_height = prv_round_scale(height, KOREAN_NATIVE_SIZE, cell.height);
+  const size_t source_bytes = PBL_DIV_ROUND_UP(source_width * source_height, 8);
+  if (source_width > KOREAN_NATIVE_SIZE || source_height > KOREAN_NATIVE_SIZE ||
+      expanded_bytes > CACHE_GLYPH_SIZE) {
+    return false;
+  }
+
+  uint8_t source[KOREAN_BITMAP_BYTES];
+  uint8_t *dest = (uint8_t *)glyph->data;
+  const bool native_size = cell.height == KOREAN_NATIVE_SIZE;
+  uint8_t *target = native_size ? dest : source;
+  if (sys_resource_load_range(SYSTEM_APP, RESOURCE_ID_DUNGGEUNMO_16,
+                              offset + sizeof(GlyphHeaderData), target,
+                              source_bytes) != source_bytes) {
+    return false;
+  }
+  if (native_size) {
+    return true;
+  }
+
+  // Repeat whole source lines so every stroke keeps a uniform width.
+  uint16_t masks[2];
+  uint8_t src_x[2 * KOREAN_NATIVE_SIZE];
+  uint8_t src_y[2 * KOREAN_NATIVE_SIZE];
+  if (!prv_load_korean_masks(cell, offset, masks) ||
+      !prv_expand_lines(masks[0], source_width, width, src_x) ||
+      !prv_expand_lines(masks[1], source_height, height, src_y)) {
+    return false;
+  }
+  memset(dest, 0, expanded_bytes);
+  for (unsigned y = 0; y < height; ++y) {
+    const unsigned src_row = src_y[y] * source_width;
+    for (unsigned x = 0; x < width; ++x) {
+      const unsigned src = src_row + src_x[x];
+      const unsigned dst = y * width + x;
+      if (source[src / 8] & (1u << (src % 8))) {
+        dest[dst / 8] |= 1u << (dst % 8);
+      }
+    }
+  }
+  return true;
+#else
+  return false;
+#endif
+}
+
 static bool prv_load_glyph_bitmap(Codepoint codepoint, const FontResource *font_res,
-                                  LineCacheData *data) {
+                                  KoreanCell korean_cell, LineCacheData *data) {
   GlyphData *g = prv_line_cache_glyph(data);
+  if (korean_cell.width) {
+    data->is_bitmap_loaded = prv_load_korean_bitmap(korean_cell, data->resource_offset, g);
+    return data->is_bitmap_loaded;
+  }
 
   const size_t bitmap_offset = (FONT_VERSION(font_res->md.version) == FONT_VERSION_1)
                                    ? sizeof(GlyphHeaderDataV1)
@@ -361,6 +579,7 @@ static PBL_ALWAYS_INLINE const GlyphData *prv_get_glyph_metadata_from_spi(
   }
 
   const uint32_t cache_key = prv_get_cache_key(font_res, codepoint);
+  const KoreanCell korean_cell = prv_korean_cell(font_res, codepoint);
   LineCacheData *cached = nullptr;
 
   // If we don't have bitmap caching, we have a single glyph_buffer that contains the last used
@@ -393,7 +612,7 @@ static PBL_ALWAYS_INLINE const GlyphData *prv_get_glyph_metadata_from_spi(
       return nullptr;
     }
     if (need_bitmap && !cached->is_bitmap_loaded &&
-        !prv_load_glyph_bitmap(codepoint, font_res, cached)) {
+        !prv_load_glyph_bitmap(codepoint, font_res, korean_cell, cached)) {
       return nullptr;
     }
     return prv_line_cache_glyph(cached);
@@ -402,7 +621,9 @@ static PBL_ALWAYS_INLINE const GlyphData *prv_get_glyph_metadata_from_spi(
   // We missed the cache, so we need to build a new cache entry.
   LineCacheData *data = &font_cache->cache_data_scratch;
   data->is_bitmap_loaded = false;
-  data->resource_offset = prv_get_glyph_data_offset(codepoint, font_cache, font_res);
+  data->resource_offset = korean_cell.width
+                              ? prv_korean_glyph_offset(codepoint)
+                              : prv_get_glyph_data_offset(codepoint, font_cache, font_res);
   GlyphData *g = prv_line_cache_glyph(data);
 
   if (data->resource_offset == 0) {
@@ -413,7 +634,10 @@ static PBL_ALWAYS_INLINE const GlyphData *prv_get_glyph_metadata_from_spi(
   }
 
   size_t num_bytes_loaded;
-  if (FONT_VERSION(font_res->md.version) == FONT_VERSION_1) {
+  if (korean_cell.width) {
+    num_bytes_loaded = prv_load_korean_header(korean_cell, data->resource_offset,
+                                              font_res->md.max_height, &g->header);
+  } else if (FONT_VERSION(font_res->md.version) == FONT_VERSION_1) {
     GlyphHeaderDataV1 header;
     PBL_LOG_DBG("LGMD READ: offset: %" PRIx32 ", bytes: %zu", data->resource_offset,
                 sizeof(header));
@@ -451,7 +675,7 @@ static PBL_ALWAYS_INLINE const GlyphData *prv_get_glyph_metadata_from_spi(
 
   LineCacheData *final_data = (LineCacheData *)(font_cache->glyph_buffer);
 
-  if (need_bitmap && !prv_load_glyph_bitmap(codepoint, font_res, final_data)) {
+  if (need_bitmap && !prv_load_glyph_bitmap(codepoint, font_res, korean_cell, final_data)) {
     return nullptr;
   }
 

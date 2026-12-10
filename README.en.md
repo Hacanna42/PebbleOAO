@@ -21,10 +21,9 @@ Q rebases all of the features below onto **upstream PebbleOS v4.48.1** (Dec 7 `m
 **Korean & Fonts**
 
 - **Built-in Korean translation.** No external Korean language pack needed. I also translated leftover strings in extra features, weather screens, theme settings, and 26 new sleep insight messages.
-- **TUMBLED-based Korean fonts.** Includes 2,350 Hangul syllables and 94 compatibility jamo (`ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ` work!). Even if an old language pack is installed, system Korean prioritizes the built-in font. (Not all 11,172 Hangul syllables are included, so rare characters might not render.)
+- **DungGeunMo Korean font.** All 11,172 Hangul syllables are included, so rare ones like `똠` and `뷁` render too. Compatibility jamo (`ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`), Latin letters, digits, punctuation and symbols like `₩` and `€` all use DungGeunMo. Notification text sizes Small, Default and Large show Hangul at 16, 22 and 32px. Even if an old language pack is installed, system Korean prioritizes the built-in font.
 - **Korean stays built in.** Upstream moved built-in foreign languages out into 3 selectable language packs, but Korean stays baked right into this firmware. Your Korean setting survives updates too.
 - **Added common Windows symbols.** Fixed `○` and `◯` turning into boxes, and added 707 missing glyphs per font (arrows, math symbols, circled characters, units, etc.). Not every Unicode character in existence, obviously.
-- **Matched large jamo and symbols to Source Han Sans.** Standalone `ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ` or double consonants next to large Korean text no longer look wildly out of place. Smaller sizes keep their original look.
 - **No giving up just because a glyph isn't in the emoji font.** If it exists in the regular font, it falls back there and renders it.
 - **Color emoji are back.** In M I had to drop back to monochrome due to tight space, but since upstream moved foreign languages out, Q has room for color emoji again (since N).
 - **Text progress bars render properly.** Block glyphs like `▓▓▓░░░` sent by Telegram bots are drawn straight into the font.
@@ -340,9 +339,10 @@ I pulled in code and resources from lots of awesome folks and tweaked them to my
 - **[ericmigi · #2989](https://github.com/coredevices/PebbleOS/pull/2989), [#3132](https://github.com/coredevices/PebbleOS/pull/3132)** Quiet Time notification auto-dismiss and instant dictation rendering.
 - **[jmsunseri · #3112](https://github.com/coredevices/PebbleOS/pull/3112)** Smart alarm scheduling and state transition fixes.
 - **[pebble-korean-language-pack](https://github.com/devuterian/pebble-korean-language-pack)** Korean translation base, adapted to the current firmware and new settings.
-- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** Built-in Korean fonts, tuned for flash space with Galmuri filling missing jamo.
-- **[quiple/Galmuri](https://github.com/quiple/galmuri)** Used for small-size standalone jamo and symbols.
-- **[Adobe Source Han Sans](https://github.com/adobe-fonts/source-han-sans)** Used for large-size standalone jamo and symbols.
+- **[DungGeunMo + Fixedsys](https://cactus.tistory.com/193)** Built-in font for Hangul, Latin, digits and punctuation. Public domain.
+- **[TsFreddie/TUMBLED](https://github.com/TsFreddie/TUMBLED)** Used for kana and symbols DungGeunMo lacks.
+- **[quiple/Galmuri](https://github.com/quiple/galmuri)** Used for small-size symbols.
+- **[Adobe Source Han Sans](https://github.com/adobe-fonts/source-han-sans)** Used for large-size symbols.
 - **[coredevices/mobileapp](https://github.com/coredevices/mobileapp)** Base for the companion Android app.
 - **[multiplatform-markdown-renderer](https://github.com/mikepenz/multiplatform-markdown-renderer)** Renders release note markdown, images, and GIFs in the phone app (plus my HTML table image patch).
 - **[iconography fork](https://github.com/devuterian/iconography)** Added notification icons for popular Korean apps.

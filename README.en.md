@@ -21,7 +21,7 @@ Q rebases all of the features below onto **upstream PebbleOS v4.48.1** (Dec 7 `m
 **Korean & Fonts**
 
 - **Built-in Korean translation.** No external Korean language pack needed. I also translated leftover strings in extra features, weather screens, theme settings, and 26 new sleep insight messages.
-- **DungGeunMo Korean font.** All 11,172 Hangul syllables are included, so rare ones like `똠` and `뷁` render too. Compatibility jamo (`ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`), Latin letters, digits, punctuation and symbols like `₩` and `€` all use DungGeunMo. Notification text sizes Small, Default and Large show Hangul at 16, 22 and 32px. Even if an old language pack is installed, system Korean prioritizes the built-in font.
+- **DungGeunMo Korean font.** All 11,172 Hangul syllables are included, so rare ones like `똠` and `뷁` render too. Compatibility jamo (`ㅋㅋ`, `ㅎㅎ`, `ㅠㅠ`), Latin letters, digits, punctuation and symbols like `₩` and `€` all use DungGeunMo. Notification text sizes Small, Default and Large show Hangul at 16, 24 and 32px. Even if an old language pack is installed, system Korean prioritizes the built-in font.
 - **Korean stays built in.** Upstream moved built-in foreign languages out into 3 selectable language packs, but Korean stays baked right into this firmware. Your Korean setting survives updates too.
 - **Added common Windows symbols.** Fixed `○` and `◯` turning into boxes, and added 707 missing glyphs per font (arrows, math symbols, circled characters, units, etc.). Not every Unicode character in existence, obviously.
 - **No giving up just because a glyph isn't in the emoji font.** If it exists in the regular font, it falls back there and renders it.

@@ -72,6 +72,9 @@ jobs:
       - name: Test release naming
         run: python3 -m unittest discover -s tools/tests -p test_marie_release.py -v
 
+      - name: Test DungGeunMo scaling masks
+        run: python3 -m unittest discover -s tools/tests -p test_dunggeunmo_masks.py -v
+
       # How long each test took last time, so that ctest starts the slowest
       # ones first instead of finishing on one of them.
       - name: Restore the test timings

@@ -17,9 +17,11 @@ the catalog. DungGeunMo provides all 11,172 modern Hangul syllables and 93
 compatibility jamo, and the Hangul filler U+3164 is blank. Latin, digits,
 punctuation and 558 symbols also use DungGeunMo. Kana and other symbols use
 the existing TUMBLED bitmaps, and emoji use the original system fonts.
-Notification text sizes Small, Default and Large show Hangul at 16, 22 and 32px. See the
+Notification text sizes Small, Default and Large show Hangul at 16, 24 and 32px. See the
 [font notice](../../resources/normal/base/fonts/dunggeunmo/NOTICE.md) for
-size mappings and generation instructions.
+size mappings and generation instructions, and
+[DungGeunMo stroke-preserving scaling](marie/dunggeunmo-scaling.md) for how
+the 24px size keeps stroke widths even.
 
 ## Additional settings
 

@@ -15,7 +15,9 @@ Default and Large show Hangul at 16, 24 and 32px. The 32px cell is an exact
 2× scale. The 24px cell repeats eight rows and eight columns per glyph, chosen
 by `DUNGGEUNMO_FULL_24_MASKS.bin` so that 1px strokes become 2px and 2px
 strokes become 3px on both axes. 10,404 of the 11,172 syllables (93.1%) keep
-every stroke at those widths; 22px reaches 53% and 23px 81%.
+every stroke at those widths; 22px reaches 49% and 23px 82%. The algorithm
+is described in
+[DungGeunMo stroke-preserving scaling](../../../../../docs/development/marie/dunggeunmo-scaling.md).
 Both weights share the same bitmaps.
 The `MARIE_SYMBOLS_*.pbf` files are the original TUMBLED PBFs repacked with
 Hangul syllables and compatibility jamo removed. They supply kana and the

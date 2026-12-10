@@ -13,8 +13,9 @@ Gothic 14, 18 and 24 use the native 16×16 cell. Gothic 28 draws a 22×22
 cell and Gothic 36 a 32×32 cell, so the Time 2 notification sizes Small,
 Default and Large show Hangul at 16, 22 and 32px. The 32px cell is an exact
 2× scale. The 22px cell repeats six rows and six columns per glyph, chosen
-by `DUNGGEUNMO_FULL_22_MASKS.bin` to prefer blank lines and 2px strokes so that
-no 1px stroke becomes 2px. Both weights share the same bitmaps.
+by `DUNGGEUNMO_FULL_22_MASKS.bin` to prefer blank lines and 2px strokes. A 1px
+stroke still becomes 2px in 399 of the 11,172 syllables (3.6%); 20 and 21px
+give the same share and 23px gives 8.7%. Both weights share the same bitmaps.
 The `MARIE_SYMBOLS_*.pbf` files are the original TUMBLED PBFs repacked with
 Hangul syllables and compatibility jamo removed. They supply kana and the
 symbols DungGeunMo lacks; their glyph bitmaps and metrics are retained.
